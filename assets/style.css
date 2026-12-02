@@ -589,6 +589,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   cursor: pointer; transition: .18s;
 }
 .share-btn:hover { color: var(--text); }
+.share-btn.copied { color: var(--accent); }
 .share-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; }
 /* 下载按钮：分享胶囊左边的圆形钮，同款磨砂玻璃 */
 .dl-btn {

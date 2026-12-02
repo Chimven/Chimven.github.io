@@ -1607,7 +1607,9 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 卡点与解法：`_sb3` 初删报 Device or resource busy —— 是早期遗留的 30 个 headless Chrome 进程（user-data-dir 在 blog/_sb3，端口 9248/9249…）持锁；按进程命令行过滤只杀这些验证实例（不碰用户日常 Chrome），杀完即删净。
 - 清理后：blog 目录 5.5M（其中 .git 3.2M）；.workbuddy/memory（灵枢记忆）特意保留；本地预览服务仍 200；工作树 clean，领先 origin 3 个提交（89a0a1c + c61bfce + 本清理提交），用户一次 `git push` 即可。
 
-## 当前状态
+## 当前状态- 21:45 — 分享按钮修复（未推送）：用户反馈「分享按钮时有时无」。实测本地渲染 #shareBtn display:flex/visibility:visible/opacity:1 一直在，真凶是点击行为：桌面 Edge/Chrome 有 navigator.share，旧代码直接弹系统面板且 return 跳过反馈；取消时 AbortError 被 catch(e){} 吞掉；非安全上下文 navigator.clipboard 未定义也吞——按钮看着就是「按了没反应」。已改为「复制链接优先 + 系统分享次级 + execCommand 兜底」，所有路径都有可见反馈（复制失败也提示），反馈只换文字不动图标；另外 loadData() 给 posts.json 加了 3 次重试，避免 CDN 偶发失败让整页留骨架态。
+
+
 
 - 21:20 — 文章小修（posts.json，未推送）：①「相关链接」里「在线手机页（GitHub Pages）」→「在线页面（GitHub Pages）」、「托管手机页面」→「托管一个网页」、末段「想让手机页地址固定不变」→「想让页面地址固定不变」——与开头引用块同一精神（电脑也能开，不只手机）；②末段超长 code chip `--pages https://chimven.github.io/chimven-dsh-remote/` 拆开：`--pages` 仍是行内代码，URL 改成普通链接，避免窄屏下不可断行的长串在代码底纹里折行。
 

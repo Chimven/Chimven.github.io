@@ -94,9 +94,16 @@ function mdToHtml(src) {
 let cache = null
 async function loadData() {
   if (cache) return cache
-  const res = await fetch('posts.json', { cache: 'no-cache' })
-  if (!res.ok) throw new Error('posts.json 加载失败')
-  cache = await res.json()
+  let last = null
+  for (let i = 0; i < 3; i++) {          // CDN 偶发 5xx/网络抖动：连试三次再认输
+    try {
+      const res = await fetch('posts.json', { cache: 'no-cache' })
+      if (!res.ok) throw new Error('HTTP ' + res.status)
+      cache = await res.json()
+      break
+    } catch (e) { last = e; await new Promise(r => setTimeout(r, 400 * (i + 1))) }
+  }
+  if (!cache) throw new Error('posts.json 加载失败（' + (last && last.message) + '）')
   // 置顶优先，其余按日期倒序
   cache.posts = (cache.posts || []).slice().sort((a, b) => {
     if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1
@@ -471,14 +478,35 @@ function renderPost(data) {
     // 锚点与 objectURL 都要晚点回收：立即移除会打断部分浏览器的下载流程
     setTimeout(() => { a.remove(); URL.revokeObjectURL(url) }, 5000)
   })
-  $('#shareBtn')?.addEventListener('click', async () => {
+  const btn = $('#shareBtn')
+  const lbl = btn && [...btn.childNodes].find(n => n.nodeType === 3 && n.nodeValue.trim())  // 只换文字，保住左侧图标
+  const say = (txt, ok) => {
+    if (!btn) return
+    if (lbl) lbl.nodeValue = txt; else btn.textContent = txt
+    btn.classList.toggle('copied', !!ok)
+    clearTimeout(btn._t)
+    btn._t = setTimeout(() => {
+      if (lbl) lbl.nodeValue = '分享这篇文章'; else btn.textContent = '分享这篇文章'
+      btn.classList.remove('copied')
+    }, 1600)
+  }
+  btn?.addEventListener('click', async () => {
     const url = location.href
+    // 复制优先：反馈即时、结果明确。桌面 navigator.share 弹系统面板常无回执，取消时
+    // AbortError 又被吞，用户看着就是「按了没反应」——这正是分享按钮时好时坏的来源。
+    try { await navigator.clipboard.writeText(url); say('链接已复制', true); return } catch (e) {}
     try {
-      if (navigator.share) { await navigator.share({ title: post.title, url }); return }
-      await navigator.clipboard.writeText(url)
-      const b = $('#shareBtn')
-      if (b) { const old = b.innerHTML; b.textContent = '链接已复制'; setTimeout(() => { b.innerHTML = old }, 1600) }
+      if (navigator.share) { await navigator.share({ title: post.title, url }); say('已调起分享', true); return }
+    } catch (e) { if (e && e.name === 'AbortError') return say('', false) }
+    // 非安全上下文（http / file://）clipboard 与 share 都不存在：execCommand 兜底
+    try {
+      const ta = document.createElement('textarea'); ta.value = url
+      ta.style.cssText = 'position:fixed;top:-999px;opacity:0'
+      document.body.appendChild(ta); ta.select()
+      const ok = document.execCommand('copy'); ta.remove()
+      if (ok) { say('链接已复制', true); return }
     } catch (e) {}
+    say('复制失败，请手动复制', false)
   })
 }
 

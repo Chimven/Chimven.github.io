@@ -1595,6 +1595,11 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 已上线后的两个小现象：①/README.md 单独 404 = Jekyll 默认排除 README.md（源码走 GitHub 仓库页看，不影响 install/配对流程）；②沙箱 curl/web_fetch 间歇性 000（网络抖动），重试即恢复。
 - 闭环剩余（用户侧）：浏览器 Ctrl+F5 打开手机页实测扫码配对（需本机 bridge 插件在跑，即 ~/.dsh/remote-bridge/pair.json 的 publicUrl）。
 
+## 2026-12-02 19:36 文章正文开头加固定部署链接（m06642）
+- posts.json 文章 dsh-remote-control 正文最前面加一行引用（复用文章内已有的 > 引用块语法）：
+  「> 固定部署的在线手机页：[chimven.github.io/chshimven…](https://chimven.github.io/chimven-dsh-remote/)，手机打开就能用；默认安装时由插件在本机托管，见下文「这是什么」。」后接空行与原开头段。
+- 语法与原文章内既有的「> 注意：…」引用块一致，渲染器 assets/app.js:53 已支持，无新语法风险；JSON 校验通过（posts:2 / links:3）。
+
 ## 当前状态
 
 | 项 | 值 |

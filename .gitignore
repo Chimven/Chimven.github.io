@@ -10,7 +10,6 @@ _sbtest*.html
 _cdp.py
 _shot_*.png
 _verify_*.png
-_verify_*.png
 _repro_*.png
 _backup_*/
 .workbuddy/

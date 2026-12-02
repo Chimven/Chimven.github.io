@@ -1609,6 +1609,8 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 
 ## 当前状态
 
+- 21:20 — 文章小修（posts.json，未推送）：①「相关链接」里「在线手机页（GitHub Pages）」→「在线页面（GitHub Pages）」、「托管手机页面」→「托管一个网页」、末段「想让手机页地址固定不变」→「想让页面地址固定不变」——与开头引用块同一精神（电脑也能开，不只手机）；②末段超长 code chip `--pages https://chimven.github.io/chimven-dsh-remote/` 拆开：`--pages` 仍是行内代码，URL 改成普通链接，避免窄屏下不可断行的长串在代码底纹里折行。
+
 | 项 | 值 |
 |---|---|
 | 位置 | `C:/Users/Chimven/Desktop/基础模型/blog/` |

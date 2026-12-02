@@ -1,0 +1,1606 @@
+# 修改日志
+
+本文件记录 Chimven 的博客从创建至今的完整演进过程，按时间顺序排列。
+每条包含「需求 → 实现 → 结果」，并保留关键的设计决策与踩过的坑，供后续维护参考。
+
+---
+
+## 2026-11-25 23:52　项目创建
+
+### 需求
+创建一个个人博客，Claude 风格 + Apple 液态玻璃效果。确认了三个基础选择：
+
+- **个人随笔**（非技术教程站）
+- **多页结构**（首页列表 + 独立文章页 + 关于页）
+- **JSON 数据 + 前端渲染**（改内容只动一个文件）
+
+### 实现
+
+建立目录骨架：
+
+```
+blog/
+├── index.html          首页（文章列表）
+├── post.html           文章页（?slug=xxx）
+├── about.html          关于页
+├── posts.json          站点信息 + 全部文章
+└── assets/
+    ├── style.css       样式
+    ├── app.js          渲染逻辑 + 手写 Markdown
+    └── fonts/          字体
+```
+
+**字体方案**（关键决策）：
+
+- Anthropic Sans / Serif 官方 woff2（115KB + 161KB）负责拉丁字符，取自 Claude 的 CDN
+- 中文问题：Anthropic 字体不含汉字。最初的子集只有 276 字（为远程控制 App 定制），博客会大量缺字。用 fontTools 从系统 `NotoSerifSC-VF.ttf` 子集化出 **GB2312 一级字 3755 + 符号 + UI 文案，共 4449 字**
+- 输出 woff2 需要 brotli 模块（隔离 Python 环境 `pip install brotli`），并设 `font.flavor='woff2'`（不是 `opts.flavor`）
+- 最终字体 1.54MB，配 `unicode-range: U+3000-303F, U+4E00-9FFF, U+FF00-FFEF` 按需加载
+
+**零依赖**：`app.js` 自己实现 Markdown 渲染（标题、粗斜体、行内代码、代码块、引用、有序/无序列表、分割线、链接、图片），没有引入 marked/showdown 等库。
+
+**液态玻璃**：`backdrop-filter: blur() saturate()` + 半透明渐变 + 边缘内高光 + 背景双光晕 + 11 秒循环流动高光带。`prefers-reduced-motion` 下自动关闭动画。
+
+### 结果
+三页全部渲染正常。总体积 1.9MB（主要是字体）。
+
+---
+
+## 2026-11-26 00:08　精简与双端适配
+
+### 需求
+「可以再简洁一点，并且手机电脑双端适配一下」。
+
+### 实现
+- 首页去掉「最近写的」标题行与文章计数
+- 文章卡片从玻璃卡片改为**极简分隔列表**：无背景/无边框/无阴影，仅一条 `border-bottom`；hover 时降透明度，标题从左侧长出下划线
+- 卡片只留日期 + 标题 + 摘要（去掉阅读时长与标签）
+- 三个响应式断点：`≤480px` 手机、`≥768px` 平板、`≥1024px` 桌面
+
+### 踩坑
+- 用 Chrome dump-dom 实测发现 1440 窗口的 innerWidth 是 1418、内容栏 760px——**headless 截图 PNG 会缩放，不能凭截图判断宽度**
+- 曾误判「列表文字被截断」，用 `computedStyle` + `textContent.length`（23 字，完整）验证，再用 `--force-device-scale-factor=2` 复核，确认是视觉误判
+
+---
+
+## 2026-11-26 00:35　全宽改造
+
+### 需求
+「博客的呢」（要求像远程控制页一样减少留白）。
+
+### 实现
+- `.nav-inner` 与 `.footer` 去掉 max-width，改为通栏
+- 按页面用 `body[data-page]` 覆盖 `--measure`：首页 900/1080/**1240**；文章页 760/880（刻意不全宽，否则中文一行 60+ 字难读）；关于页 720/780
+- 1440 屏下首页留白从每侧 320px 降到约 100px
+
+---
+
+## 2026-11-26 00:47　标题折叠、卡片导航与主题切换
+
+### 需求
+首页大标题居中写「Chimven 的博客」，滚动后缩小平滑切到左上角并固定；右上角显示切换卡片；删掉左上角迷你站名；内容偏技术。
+
+### 实现
+- 首页标题用 `requestAnimationFrame` 按滚动进度插值：`translate(-16t,-12t) scale(1-0.36t)` + 淡出，`t = (navH - heroTop) / (heroH × 0.62)`
+- `body.classList.toggle('scrolled', t > 0.42)` 驱动导航元素显隐
+- 右上角玻璃卡片组：文章 / 关于 + 主题切换圆按钮
+- 主题用 `data-theme` + localStorage，head 内联脚本尽早应用防闪烁
+
+### 踩坑
+**手动主题切换失效**：`.nav` 和 `.prose pre` 的深色样式只挂在 `@media (prefers-color-scheme: dark)`，`data-theme="dark"` 不触发（代码块还是浅色）。修复为系统偏好规则加 `:root:not([data-theme="light"])` 前缀，另写 `:root[data-theme="dark"]` 版本。
+
+---
+
+## 2026-11-26 08:13　导航重构终版
+
+### 需求（三次澄清后确定）
+起始页只留「Chimven 的博客」→ 滚动后标题落到**导航栏下面另起一行**（不是按钮右侧），仍是衬线大标题观感 → 同时显示「文章/关于」和切换按钮 → 导航有白色底形成区块 → 右上角是切换按钮，左上角是设置按钮。
+
+### 实现
+- `nav` 内部新增第二行 `.nav-title-bar`：首页 `max-height:0 / opacity:0`，`body.scrolled` 后展开到 72px；文章/关于页恒展开。因为在 nav 内部，天然跟随 sticky 导航吸顶
+- `nav-inner` 只剩设置按钮（齿轮）+ `.nav-right`（文章/关于 + 主题切换）
+- 导航白色底用 `--nav-bg` 变量（浅 `rgba(252,251,249,.92)` / 深 `rgba(25,24,23,.92)`）+ 边框 + 阴影
+- 设置面板由 `app.js` 动态创建（三页共用）：主题三态（浅/深/跟随系统）+ 正文字号三态（0.93 / 1 / 1.1，写入 `--fs` 变量）
+- `head` 主题脚本改为 `t !== 'auto'` 才设 `data-theme`
+
+### 踩坑
+- Chrome headless 的虚拟时间**不推进 CSS transition**，展开/淡入元素在截图里显示为半透明。必须在注入脚本里手动设 `style.opacity='1'; style.transform='none'` 才是终态
+- Windows 上 `pkill -f` 杀不掉 node 进程，必须用 PowerShell `Get-NetTCPConnection -LocalPort X | Stop-Process`
+
+---
+
+## 2026-11-26 10:53　文章重写
+
+### 需求
+删掉三篇示例文章，写入两篇真实内容。
+
+### 实现
+1. 《这个博客是怎么搭起来的》——零构建、JSON 驱动、字体与液态玻璃、标题折叠
+2. 《做一个手机端到端加密远程控制 dsh 的小工具》——E2E 三坑、IPv6 隧道坑、插件注册
+
+---
+
+## 2026-11-26 10:59　第二篇改为使用指南
+
+### 需求
+标题改《远程控制你的 DeepSeek Harness》，内容改为**如何使用这个应用**，环境、插件讲清楚，加相关链接。
+
+### 实现
+重写为 7 节使用指南：这是什么 / 环境要求 / 安装插件（tgz 与源码两法）/ 配对与使用 / 常用配置 / 常见问题 5 条 / 相关链接。加入 7 个可跳转链接（DeepSeek Harness、DeepSeek 官网、localhost.run、Cloudflare Tunnel 等），Markdown 渲染器对外链加 `target="_blank"`。
+
+---
+
+## 2026-11-26 11:39　开篇与站点定位
+
+### 需求
+用户提供了开篇原文（MD 格式），照此修改第一篇。
+
+### 实现
+- 第一篇改为《写在开篇》，正文去掉开头的 `#` 标题行（避免与文章页 h1 重复）
+- 博客定位从「数学系技术笔记」改为**程序开源 + 随笔 + 诗词**：副标题改为「记录个人开源程序、随笔短文，与偶尔写下的诗词。」，tagline 改为「写代码，也写诗。」
+
+---
+
+## 2026-11-26 11:45–11:48　关于页
+
+### 需求演进
+1. 精简，添加邮箱联系方式 `M.Chinven@outlook.com`
+2. 正文换成博客架构介绍（与「写在开篇」避免重复）
+3. 要**详细架构**，不是简略几句——「开源就要有开源精神」
+
+### 实现
+- 邮箱链接改为 `mailto:M.Chinven@outlook.com`，label 显示完整地址
+- `about` 扩为 **6 个小节 + 1 个目录树代码块（916 字）**：目录结构 / 内容与数据 / 渲染 / 视觉 / 交互 / 部署
+
+---
+
+## 2026-11-26 16:05　迁移到上级目录
+
+### 需求
+把博客有关内容放到上级目录，并写一份详细修改日志一起放进去。
+
+### 实现
+- 整体从 `远程连接dsh/blog/` 复制到 `基础模型/blog/`
+- 10 个文件用 md5sum 逐一校验一致后删除原目录
+- 生成本文件 `CHANGELOG.md`
+
+---
+
+## 2026-11-26 19:35　液态玻璃重构（按 prompt2611261922.md）
+
+### 需求
+用户提交 10 类修改意见：首页大标题居中 + 翻页动画、文章置顶与图钉、列表去副标题、顶部导航改悬浮按钮、集合页（时间/标签双目录 + 滑动手势）、设置页 detent 展开、关于页贴底悬浮卡片、文章页顶部标题、全站衬线字体。
+
+### 实现
+- **导航改为悬浮按钮组**：由 `app.js` 统一注入三颗液态玻璃按钮（左上集合、右上设置、右上关于），三页共用，HTML 只留骨架
+- **液态玻璃**：`backdrop-filter: blur(24px) saturate(185%)` + 半透明渐变 + 内高光 + 9 秒扫光，深色模式另配变量
+- **首页动画**：标题按 smoothstep 插值缩小到 0.36 倍并飞向左上角，位移逐帧补偿 `scrollY` 使其稳定停在顶部；正文透明度/位移随之渐入；按钮以 `.revealed` 类胶囊淡入
+- **集合抽屉**：从左侧滑出，`<details>` 原生展开时间目录与标签目录；屏幕左 40% 区域右滑呼出、左滑退出
+- **设置面板**：短卡片（78px）→ 长卡片（`min(72vh,470px)`）detent；上滑展开、在长卡片顶部下滑先收为短卡片、短卡片再下滑关闭；胶囊按钮 + 橙色液态玻璃开关，新增「界面动效」开关
+- **数据**：两篇日期统一 11-25，`pinned` 置顶优先排序，各添 `tag` 主标签（随笔 / 开源），图钉 SVG 置于标题右侧
+- **关于页**：头像留白圆、去掉 tagline、GitHub 与邮箱改贴底磨砂悬浮卡片
+- **字体**：全站切到 Anthropic Serif → Times New Roman → 思源宋体 → 宋体衬线栈
+
+### 踩坑
+- CSS 自定义属性里的 `clamp()` 不会被 `getComputedStyle().getPropertyValue()` 解析，JS 必须自己算 gutter，否则标题目标位置偏左
+- 1440 宽下大标题曾换行（「客」掉到第二行），加 `white-space: nowrap` 并把字号上限从 88px 收到 76px
+- 飞到左上角的标题必须 `position:relative; z-index:30`，否则被后绘制的正文列表盖住
+
+### 结果
+Chrome headless 实测：3 按钮 / 1 图钉 / 2 文章 / 3 抽屉分组；滚动后标题 `translate(-391px,10.5px) scale(0.47)`、正文 opacity 1；设置长卡片、抽屉展开、深色模式、390px 移动端均正常。
+
+---
+
+## 2026-11-26 19:46　集合页标题可点击回首页
+
+### 需求
+点击集合页顶部的「Chimven 的博客」跳转到首页。
+
+### 实现
+抽屉标题由 `<h2>` 改为 `<a href="index.html">`。`fillDrawer()` 用 `textContent` 写入站点名，不会破坏 `href`；样式保留原衬线标题观感，补上 hover 透明度反馈。
+
+### 结果
+Chrome 实测：从关于页打开抽屉点击标题，落地 `/index.html`，首页大标题正常渲染。
+
+---
+
+## 2026-11-26 19:48　修正文章页上一篇/下一篇方向
+
+### 需求
+「写在开篇」是第一篇，文章页里的上一篇 / 下一篇顺序反了。
+
+### 实现
+`renderPost()` 中对调索引：`prev = posts[idx - 1]`、`next = posts[idx + 1]`。`posts` 已按「置顶优先 + 日期倒序」排好，索引小者就是更靠前的文章。
+
+### 结果
+Chrome 实测：「写在开篇」页只显示「下一篇：远程控制你的 DeepSeek Harness」；「远程控制」页只显示「上一篇：写在开篇」。
+
+---
+
+## 2026-11-26 21:45　设置面板玻璃与按钮重塑
+
+### 需求
+短卡片抬高到视口 2/5、长卡片 4/5；磨砂玻璃调到约 90% 透明；胶囊按钮改方片小圆角，做成超透且有畸变的液态玻璃，去掉按钮周围一圈反色强调线。
+
+### 实现
+- 卡片高度 `40vh` / `80vh`，圆角 28px，背景改用 `--sheet-glass`（alpha .12/.05）+ `blur(34px) saturate(200%)`，只留柔和外阴影、去掉内高光
+- 胶囊 `999px` 改方片 `9px`；按钮 `::before` 仅做模糊、`::after` 承载位移畸变，两层分开
+- SVG `feTurbulence + feDisplacementMap`（`scale=7`）注入公共层，畸变只作用于高光纹理，文字不扭曲
+- **踩坑**：按钮白边真凶是原生 `<button>` 默认边框，超透后露出——补 `border:0; background:transparent; appearance:none` 才干净；另不要把滤镜直接叠在带 `backdrop-filter` 的同一元素上，否则 Chrome 边缘出亮边
+
+### 结果
+Chrome 实测短/长卡片比例精确为 0.40 / 0.80，滤镜已挂载；截图中无反色描边，选中态清晰，磨砂透出底层标题。
+
+---
+
+## 2026-11-26 21:50　设置面板提亮 + 开关还原胶囊
+
+### 需求
+玻璃透明度提高后面板显得过暗，需提亮；滑动开关仍用胶囊形。
+
+### 实现
+- 新增 `--sheet-bright`（浅 1.65 / 深 1.4），给 `backdrop-filter` 追加 `brightness()`，把透出的底层画面提亮
+- 遮罩 `.sheet-bd` 从 `rgba(42,36,30,.28)` 降到 `.13`，blur 3px→2px
+- `.switch` 圆角还原 `999px`，滑块保持圆形
+
+### 结果
+Chrome 实测：面板为明亮米白且仍透出底层标题，滤镜生效 `blur(34px) saturate(2) brightness(1.65)`，开关圆角 999px，按钮无反色描边。
+
+---
+
+## 2026-11-26 21:55　透出、滚动锁定与短卡片内容修正
+
+### 需求
+底层未透出（不透明度太高）；弹出面板时滚轮仍滚底层；短卡片应展示主要设置而非空白；集合抽屉右侧未倒圆角。
+
+### 实现
+- **透出**：`brightness` 1.65→1.08（深 1.05），`blur` 34px→12px，避免把米白底色洗成纯白、把底层文字糊没
+- **滚动锁定**：新增 `syncOverlayLock()`，面板/抽屉打开时给 body 加 `overlay-open`（`overflow:hidden`）；`.sheet-scroll` 加 `overscroll-behavior:contain`，滚动交给卡片自身
+- **短卡片**：`.sheet-scroll` 去掉 `opacity:0/pointer-events:none`，始终展示三项设置
+- **抽屉圆角**：`.drawer` 加 `border-radius: 0 26px 26px 0`（左侧贴边，右侧圆弧）
+
+### 结果
+Chrome 实测：底层大标题可透出；滚轮时底层 `scrollY` 位移为 0、关闭后恢复；短卡片三项设置可见；抽屉右角 26px 圆弧。
+
+---
+
+## 2026-11-26 21:55　面板亮度微调
+
+### 需求
+透出效果合适，再稍微提亮一点。
+
+### 实现
+`--sheet-bright` 浅色 1.08 → 1.16，深色 1.05 → 1.10；其余滤镜不变。
+
+### 结果
+Chrome 实测滤镜为 `blur(12px) saturate(1.8) brightness(1.16)`，面板更亮但底层大标题仍清晰透出，设置文字无过曝。
+
+---
+
+## 2026-11-26 21:58　修复滚轮穿透与滚轮切换长短
+
+### 需求
+弹出面板后滚轮仍作用底层，既不滚卡片也不切换长短状态。
+
+### 诊断
+`document.scrollingElement` 是 **HTML**（`htmlScrollTop:240`，body 为 0）。之前只锁 `body{overflow:hidden}` 在 Chrome 能拦住、但 Safari 无效；且卡片内容未超出时 `scrollTop` 恒为 0，滚轮无处可去就穿透到底层。
+
+### 实现
+- 锁定滚动容器本身：`html.overlay-open, html.overlay-open body { overflow:hidden }`，JS 同步给 `documentElement` 与 `body` 都加类
+- 设置面板加 `wheel` 监听（`passive:false`）：内容可滚时先滚内容；否则向下滚展开长卡片、内容到顶后向上滚收为短卡片，350ms 冷却防抖动
+
+### 结果
+Chrome 实测：短→下滚→展开→上滚→收起；底层 `scrollY` 恒为 200 不动；遮罩区滚轮位移 0；关闭后 `html overflow` 恢复 `visible`。
+
+---
+
+## 2026-11-26 22:02　去掉提示文字与竖直滚动条
+
+### 需求
+去掉「上滑展开」四个字；去掉所有竖直滑动条设计。
+
+### 实现
+- 删除 `sheet-hint` 元素及相关 CSS，标题栏只剩「设置」+ 关闭按钮
+- 全局隐藏竖直滚动条：`scrollbar-width:none`（Firefox）、`-ms-overflow-style:none`（旧 Edge）、`::-webkit-scrollbar{display:none}`（Chrome/Safari），覆盖 html/body/设置内容/抽屉/代码块
+
+### 结果
+Chrome 实测：`sheetHint` 不存在、标题栏文本为「设置」、`scrollbarWidth:none`；下滚展开功能仍正常，滚动能力保留只是不显示滚动条。
+
+---
+
+## 2026-11-26 22:05　去掉背景左侧渐变
+
+### 需求
+背景左侧有一条由暗到亮的渐变，去掉。
+
+### 诊断
+两层原因：
+1. `body::before` 左上角暖色径向光晕（含 `body::after` 右下角配对光晕）——但移除后像素分析显示左侧仍有渐变（x=0 为 RGB 229，x=80 才到纯米白 251）
+2. **真凶**：集合抽屉用 `translateX(-102%)` 收起后仍在屏幕外，其向右扩散的 `box-shadow: 14px 0 48px` 投射到屏幕左边缘。诊断脚本临时去掉该阴影后左侧立刻变均匀
+
+### 实现
+- 移除 `body::before/after` 光晕，`content:none`
+- 抽屉默认 `box-shadow:none`，仅 `.drawer.show` 展开时才加阴影，并给阴影加 transition
+
+### 结果
+像素验证：默认状态左边缘 x=0~200 全为纯米白 (251,248,242)；展开抽屉时阴影正常显示。
+
+---
+
+## 2026-11-26 22:12　嵌入头像
+
+### 需求
+用户提供头像照片（一只趴在窗台、旁有三角梅的橘猫，1080×1080），嵌到关于页原先留白的头像位。
+
+### 实现
+- `posts.json` 的 `site` 新增 `avatar` 字段，指向图片路径——继续贯彻「改内容只动一个文件」，`renderAbout()` 读取该字段渲染 `<img>`，无配置时回退留白圆
+- `.avatar` 加 `overflow:hidden` 圆形裁切，图片 `object-fit:cover`
+- **踩坑**：原图与容器同为 1:1，`cover` 下图片正好铺满、无溢出，所以 `object-position` 调焦点**完全无效**（改了两次截图一模一样）。正解是用 PIL 以猫脸为中心预裁 640×640 生成 `avatar-square.jpg`，`posts.json` 指向裁切版，`object-position` 回归 center
+- 原图 `avatar.jpg` 保留，裁切版另存
+
+### 结果
+Chrome 实测：头像加载成功（640px 裁切图），猫脸完整落在圆内左侧，花朵与猫姿态协调；移动端 80px 圆形自动适配。
+
+---
+
+## 2026-11-26 22:16　所有卡片统一为设置页磨砂玻璃
+
+### 需求
+所有卡片都按设置页的磨砂玻璃效果制作。
+
+### 实现
+- 把设置页那套超透磨砂抽成全局统一变量：`--glass-bg`（alpha .12/.05）、`--glass-brd`（.28）、`--glass-shadow`、新增 `--card-filter: blur(12px) saturate(180%) brightness(1.16)`
+- 四处卡片全部改用这套变量：`.liquid`（悬浮按钮/翻页卡片）、`.share-btn`、`.links`、设置面板；`--sheet-glass/--sheet-brd` 改为引用 `--glass-bg/--glass-brd`，单一来源
+- 删除旧的不透明玻璃变量与 `--glass-inset`（反色内高光），所有卡片的 `box-shadow` 只留柔和外阴影
+- **顺带修 bug**：`:root[data-theme="dark"]` 块原先缺 `--sheet-*` 变量（`--btn-glass`/亮度只在 `prefers-color-scheme` 块里），手动切深色时设置面板会回退成浅色参数——现已补齐
+- 深色变量同步：`--card-filter` 亮度 1.10，`--glass-bg` 用深色调
+
+### 结果
+Chrome 实测四类卡片（分享、翻页、贴底链接、悬浮按钮）滤镜均为 `blur(12px) saturate(1.8) brightness(1.16)`，底层可透出、无白边；深色模式变量正常生效。
+
+---
+
+## 2026-11-26 22:18　设置面板改为底部滑入
+
+### 需求
+设置页呼出从底部滑出，不要用淡化。
+
+### 实现
+- `.sheet` 去掉整体 `opacity:0→1` 淡入，只留 `pointer-events` 控制
+- `.sheet-panel` 加 `transform: translateY(105%)` 初始藏在屏幕下方，`.sheet.show .sheet-panel` 回到 `translateY(0)`，用 `.44s cubic-bezier(.32,.72,0,1)` 滑入；与原有 `height` 过渡合并
+- 遮罩 `.sheet-bd` 保留轻微淡入（避免背景突然变暗）
+
+### 结果
+Chrome 抓帧实测：关闭态面板 `translateY(336px)` 在屏外、容器 opacity 恒为 1；120ms 时位移降到 90px 正在上滑；完成后位移 0 稳定。面板全程不淡化，纯靠位移滑出。
+
+---
+
+## 2026-11-26 22:19　头像改回原图不裁切
+
+### 需求
+头像不要乱剪裁，发什么图就用什么图，最多套一层圆形蒙版。
+
+### 实现
+- `posts.json` 的 `site.avatar` 改回 `avatar.jpg`（原图 1080×1080）
+- CSS 去掉 `object-position` 定制，仅保留 `object-fit:cover` + `.avatar` 的 `border-radius:50%` 圆形蒙版
+- 删除先前生成的 `avatar-square.jpg` 裁切版
+
+### 结果
+Chrome 实测：头像加载原图 1080×1080、`object-position` 为默认 50% 50%、容器圆角 50%；圆形内猫、花朵、窗台均为原图完整居中取景，无二次裁切。
+
+---
+
+## 2026-11-26 22:20　贴底链接卡片更透更薄
+
+### 需求
+关于页底部链接卡片不够透；链接分两行堆叠时卡片太厚，要矮一点。
+
+### 实现
+- 新增专用变量 `--links-glass`（alpha .07/.02）与 `--links-filter`（`blur(8px) saturate(160%) brightness(1.22)`，深色 1.12），比其他卡片更透更亮，底层代码块文字可透出
+- 压缩尺寸：卡片 `padding 9px→5px`、圆角 18→15px、按钮间距 10→6px、按钮 `padding 9px→6px`、字号 13→12.5px、底部距离 22→18px；移动端断点同步压缩
+
+### 结果
+Chrome 实测：桌面一行高度 61→46px，手机两行堆叠约 100+→84px；滤镜为 `blur(8px) saturate(1.6) brightness(1.22)`，底层文字透出、卡片明显变薄。
+
+---
+
+## 2026-11-26 22:21　禁止文本选中
+
+### 需求
+所有内容禁止被选中，避免出现蓝色选择框影响视觉效果。
+
+### 实现
+全局 `*` 规则加 `-webkit-user-select:none; user-select:none`（保留已有的 `box-sizing` 与 `-webkit-tap-highlight-color:transparent`）。不影响按钮/链接点击。
+
+### 结果
+Chrome 实测 body / 正文 / 链接 / 标题的 `user-select` 均为 `none`；模拟拖选标题后选区字符串为空。
+
+---
+
+## 2026-11-26 22:24　浅色模式黑字不再透过链接卡片
+
+### 需求
+浅色模式下，底层黑字模糊后透过链接卡片，形成灰字团干扰阅读。
+
+### 诊断
+链接卡片此前用 alpha .07/.02 的超透玻璃 + `blur(8px)`，模糊半径不足以把高对比黑字抹成均匀底色，黑字以灰字团形式透出。
+
+### 实现
+- `--links-glass` 改为接近背景的米白：`rgba(251,248,242,.86/.76)`（深色对应 `rgba(28,26,24,.86/.76)`）
+- `--links-filter` 改为 `blur(16px) saturate(150%) brightness(1.04)`（深色 1.02）
+
+### 结果
+构造「卡片背后放黑色粗体字」的测试场景，Chrome 截图确认卡片内部为干净米白、无黑字模糊痕迹，链接文字清晰；卡片外的页面黑字正常显示。
+
+---
+
+## 2026-11-26 22:27　链接卡片透出度回调
+
+### 需求
+上一版把黑字压得太实，用户要的是黑字**模糊地透出**，而非完全遮住。
+
+### 实现
+`--links-glass` 不透明度从 `.86/.76` 回调到中间值 `.48/.38`（深色同步），`--links-filter` 调为 `blur(18px) saturate(155%) brightness(1.10)`（深色 1.06）——模糊半径加大让字迹更柔和，亮度提高避免形成刺眼深灰。
+
+### 结果
+黑字测试场景下，卡片内可见柔和淡灰的模糊字迹，链接文字仍清晰可读，介于「超透灰字团」与「完全遮住」之间。
+
+---
+
+## 2026-11-26 22:29　链接卡片透出度再校准（像素定量）
+
+### 需求
+上一版视觉判断"能看到模糊字迹"实为误判，实际完全看不见——用户要黑字能透出。
+
+### 实现
+`--links-glass` 降到 `.26/.16`（深色同步），`--links-filter` 改为 `blur(10px) saturate(155%) brightness(1.05)`（深色 1.04）——比上一版更透、模糊更小、提亮更低。
+
+### 结果
+用「卡片正后方放纯黑矩形 + PIL 像素采样」定量验证：卡片外纯米白 `(251,248,242)`，卡片内黑块区 `(210~216, 206~211, 197~202)`，亮度差约 35-40——黑色明显透出但被玻璃柔化成浅灰，链接文字仍清晰。
+
+---
+
+## 2026-11-26 22:30　滚轮与手势语义统一（下滑收起）
+
+### 需求
+设置页为短卡片时，手势下滑和滚轮下滑都要触发收起设置页。
+
+### 诊断
+此前滚轮逻辑与手势相反：手势下滑关闭、滚轮下滑却展开长卡片。
+
+### 实现
+滚轮改为与手势一致：上滑展开长卡片；下滑时内容可滚则先滚内容，到底后长卡片→收为短卡片、短卡片→关闭设置页。
+
+### 结果
+Chrome 实测：短卡片下滚→关闭（show:false、锁定解除）；短卡片上滚→展开长卡片；长卡片下滚→收为短卡片；再下滚→关闭。
+
+---
+
+## 2026-11-26 22:31　关于页头像与名字可点击回首页
+
+### 需求
+点击关于页的头像或名字都触发回到首页。
+
+### 实现
+`renderAbout()` 里把 `.avatar` 从 `<div>` 改成 `<a href="index.html">`，名字用 `<a class="about-name" href="index.html">` 包裹 `<h1>`；CSS 给头像补 `display:block` 保持居中（`margin:auto` 对内联元素无效），并加 hover 反馈（头像淡化微放大、名字淡化）。
+
+### 结果
+Chrome 实测：两者均为 A 标签、href 均为 `index.html`，点击后落地 `/index.html`。
+
+---
+
+## 2026-11-26 22:33　修复短卡片连续下滑不关闭
+
+### 需求
+短卡片下滑（手势/滚轮）关闭设置页，用户反馈"再下滚→关闭"实际没实现。
+
+### 诊断
+滚轮逻辑里 350ms 冷却同时作用于「长→短」和「短→关闭」。用户快速连滚时：第一次下滚收为短卡片并设 `wheelLock`，150ms 后的第二次下滚被冷却拦住，要等第三次（>350ms）才关闭。之前验证每次间隔 500ms 掩盖了这个问题。
+
+### 实现
+拆开处理：长卡片→短卡片保留 350ms 冷却（防一次连滚跨两级）；短卡片→关闭**不加冷却**，连续下滑立即关闭。
+
+### 结果
+快速连滚实测：下滚1 收为短卡片、下滚2（150ms 后）即关闭；手势下滑关闭仍正常，未互相影响。
+
+---
+
+## 2026-11-26 22:34　选中态改橙色方框 + 开关圆钮定位修正
+
+### 需求
+设置页选中项由灰白方框改为橙色圆角方框；胶囊开关的圆形按钮定位不准。
+
+### 实现
+- `.pill.on` 改为橙色渐变 `linear-gradient(135deg,#D4764E,#B85635)` + 白字，去掉原 `--btn-glass` 玻璃层与畸变伪元素（`::before/::after` 设 `content:none`）
+- 开关圆钮原 `top:2px` 偏上（28-22=6，应各留 3），改为 `top:3px;left:3px`；开启位移 `translateX(20px)` 使 `3+20+22=45`、左右各留 3px 对称
+
+### 结果
+Chrome 实测：选中项背景为橙色渐变、白字、伪元素均已去除；开关圆钮 `top:3px left:3px`、开态位移 20px、关态无位移，画面中圆钮垂直居中且左右对称。
+
+---
+
+## 2026-11-26 22:35　滚轮方向对调（下滚展开、上滚收起）
+
+### 需求
+用户反馈鼠标滚轮操作反了。
+
+### 诊断
+上一版为配合手势把滚轮做成「上滚展开、下滚收起」，但鼠标滚轮应遵循网页惯例：下滚=往下看更多=展开，上滚=收起。手势与滚轮方向本就不必一致——手势下拉面板=关闭，滚轮下滚=展开，各自符合平台直觉。
+
+### 实现
+滚轮判断对调：`deltaY>0`（下滚）展开长卡片，`deltaY<0`（上滚）收起（长→短、短→关闭）。手势逻辑不动。
+
+### 结果
+Chrome 实测：下滚→展开、上滚→收为短、再上滚→关闭；手势下滑仍关闭。
+
+---
+
+## 2026-11-26 22:37　切换滑块平移特效 + 按钮衬线字
+
+### 需求
+设置页切换选项时加入平移滑动特效；按钮字体用衬线字。
+
+### 实现
+- 每个 `.pill-group` 内新增独立的 `.pill-thumb` 滑块（绝对定位、橙色渐变），`syncSettingsUI()` 通过 `moveThumb()` 按选中按钮的 `offsetLeft`/`offsetWidth` 定位，切换时以 `.32s cubic-bezier` 平移+变宽过渡；`resize` 时重新定位
+- `.pill.on` 不再自带背景，只负责白色文字，背景交给滑块
+- `.pill` 加 `font-family: var(--serif)`
+
+### 结果
+Chrome 实测：滑块的 `translateX` 从 122px（系统）平移到 4px（浅色）、宽度 55px 对齐按钮，过渡属性含 `transform`；按钮字体为 `Anthropic Serif` 衬线。
+
+---
+
+## 2026-11-26 22:39　页面切换平滑转场
+
+### 需求
+切换不同页面时平滑过渡，不要无动画硬切。
+
+### 实现
+- `initPageTransitions()` 注入全屏 `.page-veil`（z-index 200，背景 `var(--bg)`，opacity 过渡 .32s）
+- 入场：双 rAF 后给遮罩加 `.hidden` 淡出
+- 出场：文档级拦截站内 `.html` 链接点击（排除外链/target=_blank/下载/修饰键/同页锚点），先移除 `.hidden` 淡入盖住旧页，320ms 后再 `location.href` 跳转
+- `pageshow`（persisted）处理 bfcache 后退恢复
+
+### 结果
+Chrome 实测：刚加载遮罩 opacity 0.57 淡出→0；点文章链接后 0.54 淡入→跳转 `/post.html`→新页遮罩淡出到 0。转场链完整。
+
+---
+
+## 2026-11-28 01:47　集合页去「目录」二字 + 展开平滑动画
+
+### 需求
+集合页去掉所有"目录"两个字；目录内容展开也要平滑切换。
+
+### 实现
+- `时间目录`→`时间`、`标签目录`→`标签`（README/CHANGELOG 的历史描述未动，只改页面可见文字）
+- 原生 `<details>` 展开是瞬时的、无法过渡，改为自定义手风琴：`.grp-head`（button）+ `.grp-body > .grp-inner`，点击切换 `.open`，用 `grid-template-rows: 0fr→1fr` + `.38s cubic-bezier` 实现高度平滑展开；`+` 号展开时旋转 45° 变 ×，`aria-expanded` 同步
+
+### 结果
+Chrome 实测：标题为 `["时间","标签"]`、无 details 残留；展开高度 0→25px(150ms)→28px，中间态证明是平滑过渡而非瞬跳。
+
+### 环境备注
+HTTP 预览服务（8000 端口）会随会话退出而停止，本次重新以常驻后台任务启动 `python -m http.server 8000`；验证前需先 curl 确认返回 200，否则会拿到 neterror 页导致误判。
+
+---
+
+## 2026-11-28 01:51　修复展开链接蓝字下划线 + 恢复缩进
+
+### 需求
+展开后文章链接变成蓝色带下划线，且需要一点缩进。
+
+### 诊断
+上一版把手风琴内容容器从 `.grp-list` 改名为 `.grp-inner`，但 CSS 选择器仍是 `.grp-list a`——样式全部失配，链接回退到浏览器默认蓝字+下划线，缩进也丢了。一个类名不匹配导致三个症状。
+
+### 实现
+CSS 选择器 `.grp-list a` → `.grp-inner a`，保留 `padding-left:16px` 缩进、站点文字色、`text-decoration:none`、hover 变色与过渡。
+
+### 结果
+Chrome 实测：颜色 `rgb(94,89,79)`、下划线 `none`、缩进 16px、字号 13.5px。
+
+---
+
+## 2026-11-28 02:00　首页多语言问候轮换动效
+
+### 需求
+首页标题下方新增多语言"你好"轮换组件，自动循环；切换时要有类似 Hermes Agent 启动的闪动/逐帧/扫描加载感；标题与动效作为整体水平居中，桌面+移动端适配。
+
+### 实现
+- HTML：`.hero-stack` 包住标题与 `.greeting`（含文字、语言小标、扫描层、进度块）
+- CSS：逐帧闪动用 `greet-flicker`（steps(2)、透明度+位移抖动），扫描线 `greet-scan` 横扫；三段进度块 `.greet-bars i.lit` 由 JS 点亮；`prefers-reduced-motion` 下关闭动画
+- JS：`initGreeting()` 含 12 种语言问候语（中/英/日/韩/法/西/俄/意/葡/印地/阿拉伯/希腊），每 2.6s 轮换；`scrambleTo()` 用 rAF 逐帧把乱码字符收敛到目标文字（14 帧），配合 flicker+扫描线
+- 滚动：hero 飞走时问候语同步淡出（`greeting.style.opacity = 1-e`），避免孤零零留在中间
+- 微调：`min-width:8em`、进度块下移 14px
+
+### 结果
+Chrome 实测：桌面 stack/title/greeting 中心均为 709px 与视口中心重合；2.6s 后"你好/中文"→"Hello/English"；滚动后 opacity 降至 0.29。移动端 390px：组件宽 170px 居中、最长韩语 180px 不溢出、文字清晰。
+
+### 环境坑（重要）
+Chrome 会缓存 index.html，改完 HTML 后直接开新 tab 拿到的是**旧版 DOM**（`body.className` 为空、无 `hero-stack`），导致验证全 undefined、误判代码 bug。验证前必须 `Network.enable` + `Network.setCacheDisabled` + `Page.reload({ignoreCache:true})`。
+
+---
+
+## 2026-11-28 02:05　自定义滚动条 + 代码块复制 + 移除进度条
+
+### 需求
+三项：① 为页面与可滚动容器做主题一致的自定义滚动条（统一轨道/滑块/圆角/hover/拖拽/激活态）；② 每个代码块右上角加复制按钮，成功/失败反馈且不遮挡代码；③ 移除顶部进度条及样式逻辑。
+
+### 实现
+- **滚动条**：撤销之前的 `scrollbar-width:none` 隐藏规则，新增主题变量 `--sb-track/--sb-thumb/--sb-thumb-hover/--sb-thumb-active`（浅色灰、深色半透明白、hover/active 橙色）；Firefox 用 `scrollbar-color:thin`，WebKit 用 `::-webkit-scrollbar` 系列（10px 宽、999px 圆角、2px 透明边框 padding-box、hover/active 变色）。浅色+深色模式均覆盖
+- **复制按钮**：`mdToHtml` 生成 `<pre class="code-block">` 时内联一个 `.code-copy` 按钮（一行避免空白文本节点）；CSS 绝对定位右上角、玻璃背景、hover 显色、done 绿/fail 红；`pre` 加 `position:relative` + `padding-top:40px/padding-right:44px` 保证不遮挡；触屏/窄屏常显。JS `initCodeCopy()` 用文档事件委托，先 `navigator.clipboard` 再降级 `execCommand`，1.6s 后恢复图标
+- **进度条**：删除 `post.html` 的 `#progress` 元素、`.progress` CSS、打印样式引用、JS 的 onScroll 逻辑
+
+### 结果
+Chrome 实测：进度条无残留；滚动条 `scrollbar-width:thin` + 主题色变量生效（页面/设置区/抽屉/代码块均一致）；5 个代码块 5 个按钮，按钮在 pre 内 11-41px、代码从 54px 起，垂直无重叠距右 13px；复制成功→`done`+「已复制」、无权限→`fail`+「复制失败」均 1.6s 恢复；移动端按钮常显、代码块不溢出。
+
+---
+
+## 2026-11-28 02:10　重做问候动效为 Hermes 双蛇杖风格
+
+### 需求
+用户认为之前的乱码闪动/扫描线动效"超级丑陋"，要求先查 Hermes 启动图标真实的动画样式再重做。
+
+### 调研
+WebSearch + WebFetch 抓到 Hermes Agent 的 `banner.py`：`HERMES_CADUCEUS` 是 15 行盲文点阵双蛇杖字符画（⢀⣀⡀ / ⣿⣷⣦ 等），金色分段渐变 `#CD7F32`(青铜)→`#FFBF00`(琥珀)→`#FFD700`(金)→`#B8860B`(暗金)，气质庄重精致、逐行显现——**不是乱码闪动**。
+
+### 实现
+- HTML：删掉 `.greet-scan`/`.greet-bars`/乱码结构，改为 15 行双蛇杖字符画 `<pre class="greet-sigil">` + 问候语行 `.greet-line`
+- CSS：字符画用金色渐变 `background-clip:text`（因米白底对比度不足，把 Hermes 原色加深为 `#A06828/#8B6508/#D4880F/#C99700`），`sigil-reveal`（`steps(15)` 逐行显现）+ `sigil-breathe`（4s 呼吸）；问候语用衬线金字 + `greet-turn`（淡入+上浮+去模糊）优雅切换
+- JS：`initGreeting()` 删掉 `scrambleTo` 乱码、进度块 interval、扫描线；改为换字后加 `.turn` 类，3.2s 轮换；删掉 `SCRAMBLE` 常量
+
+### 结果
+Chrome 实测：15 行双蛇杖清晰辨认（翅膀/蛇身/杖柄）、金色渐变生效、扫描线/进度块已移除、整体居中（709=视口中心）、3.2s 轮换「你好→Hello」；移动端 390px 图案宽 217px 不溢出、居中 195。
+
+---
+
+## 2026-11-28 13:30　问候组件极简化 + 逐字切换
+
+### 需求
+去掉语言标签和"下面的进度条"，切换效果仍嫌丑。
+
+### 诊断
+用户说的"进度条"实为双蛇杖字符画最后一行孤立点 `⠀⠀⠈⠀⠀`（Hermes 原画装饰残留，缩放到网页后像一根横线/标记）。语言标签 `.greet-lang` 确实还在。切换动画 `greet-turn`（淡入+上浮+去模糊）仍太"动"。
+
+### 实现
+- 删除 `.greet-lang` 元素、CSS、JS 引用；删除双蛇杖最后一行孤立点（15→14 行）
+- 切换改为终端逐字显现：`greet-turn`（淡入上浮）→ `greet-type`，用 `clip-path: inset(0 100% 0 0)→0` + `steps(var(--chars))` 按字符数逐格推进，安静克制、无位移无模糊
+- JS `advance()` 按 `[...g.text].length` 设置 `--chars`；animationend 监听名同步改为 `greet-type`（否则 turn 类不移除、动画不重播）
+
+### 结果
+Chrome 实测：语言标签消失、双蛇杖 14 行无孤立点；动画中 200ms 时 `clip-path: inset(0 60% 0 0)` 确认逐字推进，结束后 clip 清除且 turn 类自动移除可重播；画面只剩双蛇杖+金色问候语。
+
+---
+
+## 2026-11-28 13:40　问候动效改为 Hermes GUI 双纽线光点动画
+
+### 需求
+用户指出之前查的是 CLI 终端版启动动画，要的是 **GUI 版**。
+
+### 调研（关键）
+- `apps/desktop/DESIGN.md`：GUI 启动视觉是 `lemniscate-bloom` Loader——"animated math/ascii curves"，不是 logo 旋转
+- `apps/desktop/src/components/ui/loader.tsx` 拿到完整算法：双纽线参数方程 `x=scale·cos t/(1+sin²t)`、`y=scale·sin t·cos t/(1+sin²t)`；70 粒子沿曲线分布、头亮尾隐 `fade=(1-tail)^0.56`；周期 5600ms、旋转 34000ms、拖尾 span 0.4、detail 在 0.52~1.0 呼吸
+
+### 实现
+- 删除双蛇杖字符画 `<pre class="greet-sigil">`，换成 `<svg class="greet-loader">`（path + JS 生成 64 个 circle）
+- JS `initGreeting()` 用 rAF 按 Hermes 算法逐帧更新：曲线 d、整体 rotate、每个光点的 cx/cy/r/opacity
+- 尺寸调优：SVG 宽 clamp(120px,20vw,190px)、scale 从 20+7d 提到 26+9d、粒子半径 0.6+2.2f、暗金 #B8860B
+- 问候语切换改为柔和淡入上浮（greet-turn），与光点流动呼应；reduced-motion 下画静态曲线
+
+### 结果
+Chrome 实测：曲线 path 2093 字符且起点随时间变化（呼吸）、旋转 -15.6°→-23.2°、光点 (48,48)→(36,41) 沿曲线流动；画面呈清晰 ∞ 双纽线 + 金色拖尾光点；移动端 120px 居中不溢出。
+
+---
+
+## 2026-11-28 13:46　问候语改为 Apple 式极简切换
+
+### 需求
+用户放弃 Hermes 方向，改为苹果多语言"你好"的切换风格。
+
+### 实现
+- 删除整个 SVG 双纽线 loader（HTML 的 `<svg>`、CSS 的 `.greet-loader/#greetCurve/.greet-dot`、JS 的 rAF 曲线算法全部移除）
+- 只剩一行问候语：衬线字、32px、`--text-soft` 灰、字距舒展、居中
+- 切换动画 `greet-apple`：`opacity 0→1` + `translateY(6px)→0` + `scale(.985)→1`，`.72s cubic-bezier(.25,.1,.25,1)`，克制柔和
+- 轮换间隔 2600ms；reduced-motion 下无动画
+
+### 结果
+Chrome 实测：SVG/语言标签均无、字号 32px、居中 709=视口中心；切换中间帧 `opacity:0.42`、缩放 0.991、上浮 3.5px，柔和淡入生效；画面只剩标题+一行问候语，干净克制。
+
+---
+
+## 2026-11-28 13:50　问候语放慢 + 多语言各自字体 + 圆润
+
+### 需求
+切换慢一点、用不同字体、像苹果一样圆润。
+
+### 实现
+- 12 种语言各配贴合的字体栈：中文苹方、日文平假名/ Yu Gothic、韩文 Apple SD Gothic Neo、印地语 Nirmala、阿拉伯语 Geeza Pro、拉丁语系统圆润字体（system-ui/-apple-system）
+- `advance()` 换字时同步设置 `textEl.style.fontFamily`，首帧也初始化字体
+- CSS `.greet-text` 改圆润无衬线（原衬线）、字重 400、字距收紧 .01em
+- 节奏放慢：轮换 2600→3600ms，动画 .72s→1.15s，缓动更柔（`cubic-bezier(.22,.61,.36,1)`），位移 6→8px、缩放 .985→.97
+
+### 结果
+Chrome 实测：首帧苹方、日文平假名、英文系统字体按语言正确切换；动画时长 1.15s、字重 400、32px；画面为圆润灰字与标题衬线形成柔和对比。
+
+---
+
+## 2026-11-28 13:54　问候语交叉淡入 + 金色渐变字
+
+### 需求
+字体和动效太简单，要稍微绚丽一点、字体好看一点。
+
+### 实现
+- HTML 改双层结构：`.greet-text` 两份（`#greetA`/`#greetB`）叠在 grid 同一格
+- CSS：金色渐变字 `linear-gradient(100deg, #9A6B2F, #C99A4E, #A67C3A, #D4AC68)` + `background-clip:text`；字重 400→500、字距 .01→.06em、字号 32→34px
+- 真正的交叉淡入：`toB`/`toA` 两类分别驱动 A/B 层，`greet-in`（从下 + 模糊 5px + scale .96 淡入）与 `greet-out`（向上 + 模糊 + scale 1.04 淡出）同时发生，.9s
+- JS `advance()` 写入隐藏层、切类、翻转 `showingA`；保留每语言字体栈
+
+### 结果
+Chrome 实测多轮切换：首帧 A 显"你好"→toB 后 A=0/B=1 显"Hello"→toA 后 A=1 显"こんにちは"、字体按语言切换；金色渐变生效；画面为精致金色问候语与黑色衬线标题对比。
+
+---
+
+## 2026-11-28 14:05　首页问候动画最终版（澄清：在 index 内做）
+
+### 需求澄清
+用户给出 iframe 全屏开场动画的提示词，但其本意是"在 index 里把动画做好"——不要 iframe、不要独立 hello.html、不要全屏遮挡。撤销了误插入 index 的 iframe/postMessage 逻辑，删除临时 `hello.html`。
+
+### 实现（在现有 hero 问候语上升级）
+- HTML：两个 `.greet-text` 各包一层 `<i class="greet-ink">`，让渐变流动独立于切换动画
+- CSS：`.greet-ink` 用 7 段金色渐变 `linear-gradient(100deg,...)` + `background-size:220%` + `gold-flow 8s` 持续流动；`.greeting::before` 加暖色柔光晕 `halo-breathe` 呼吸；交叉淡入幅度加大（位移 16px、scale .93、blur 9px、.95s）
+- JS：`initGreeting()` 写文字到 `.greet-ink`（字体仍设外层），双字交叉淡入不变，3.6s 轮换
+
+### 结果
+Chrome 实测：`gold-flow`/`halo-breathe` 动画在跑；切换时 A 淡出到 0、B 淡入到 1；无 iframe 残留、居中 709=视口中心；画面为流动金色字 + 柔光，与黑色衬线标题对比精致。
+
+---
+
+## 2026-11-28 14:09　问候语换精致衬线 + 黑金/金箔质感
+
+### 需求
+字体不好看、金色要更亮，或黑里透金的黑金效果。
+
+### 诊断
+"字体不好看"根因：`.greet-text` 用 system-ui 无衬线，与全站 Anthropic Serif 衬线不搭；且 JS 里每语言字体栈（PingFang/Hiragino）会覆盖 CSS。第一版黑金用纯深墨底 + 窄金带（仅 15% 占比、7s 循环），抓拍与实看都大多只见黑字、金光一闪而过。
+
+### 实现
+- JS 字体栈全改衬线：拉丁用 `Anthropic Serif`、中文 `Noto Serif SC`、日文明朝体、韩/印地/阿拉伯衬线回退
+- CSS `.greet-text` 改 `var(--serif)`、字重 600、字号 38px
+- `.greet-ink` 渐变改为金棕底 + 多段金箔（#3A2A16→#C89B47→#F5DB9A→#B8863A→#E8C87E…），`background-size:200%` + `gold-flow 6s` 持续流动，任意时刻都有金光；加暖色 drop-shadow
+
+### 结果
+Chrome 实测：字体 Noto Serif SC 衬线、字重 600；渐变多段金箔生效、流动动画在跑；画面为清晰金棕质感衬线字，与标题统一。
+
+---
+
+## 2026-11-28 14:11　问候语改彩色 45° 三色渐变
+
+### 需求
+换成彩色，同时只出现 2-3 种主色渐变，45° 斜向。
+
+### 实现
+- `.greet-ink` 渐变 `100deg` 多段金棕 → `45deg` 三色：靛蓝 `#4F46E5` → 紫 `#8B5CF6` → 玫红 `#DB2777` → 紫 → 靛蓝（5 色标但仅 3 主色，首尾同色保证 `background-size:200%` 流动无缝）
+- 动画名 `gold-flow` → `color-flow`（6s linear）、drop-shadow 改紫色调
+- 光晕 `::before` 从暖金改紫色 `rgba(139,92,246,.14)`
+- 衬线字体与切换动画不变
+
+### 结果
+Chrome 实测：动画 `color-flow` 生效、恰好 3 种主色、透明填充透出渐变；画面为蓝紫粉斜向渐变衬线字，与黑色标题对比清爽。
+
+---
+
+## 2026-11-28 14:13　问候语改黑灰渐变 + 镜像角度
+
+### 需求
+改成黑灰渐变，45° 角再镜像一下。
+
+### 实现
+- `.greet-ink` 角度 45° → 135°（45° 沿垂直轴镜像），三档黑灰 `#1A1816`→`#4A4641`→`#A8A29A`→中灰→深墨（首尾同色无缝流动）
+- 光晕与 drop-shadow 从紫调改灰调 `rgba(90,85,78,.15/.22)`
+- 动画、衬线字体、切换效果不变
+
+### 结果
+Chrome 实测：角度 135deg、三档灰 `rgb(26,24,22)/rgb(74,70,65)/rgb(168,162,154)`、动画 `color-flow` 在跑；画面为深灰到浅灰的斜向渐变衬线字。
+
+---
+
+## 2026-11-28 14:20　首屏一次滚动直接切到文章页状态
+
+### 需求
+首页触发鼠标滚轮下滚或手势上划，直接切换到"下一页"：左上角博客名 + 文章列表。
+
+### 实现
+在 `initHeroAnimation()` 里：
+- 把 `dur`（hero 动画完成所需滚动距离 = innerHeight*0.62）提到外层，resize 时重算
+- `canJump()`：`!jumpLock && !revealed && !overlay-open`
+- `jumpToList()`：`scrollTo({top:dur, behavior:'smooth'})` + 850ms 锁防连滚
+- wheel 下滚（deltaY>0）、touch 上划（startY - currentY > 12）拦截并 preventDefault 后调用 jumpToList
+- 面板/抽屉打开时不拦截，避免把底层页面滚走
+
+### 结果
+Chrome 实测：初始 scrollY=0→一次下滚后 368（=dur）、revealed=true、标题 transform 飞到左上角、文章 opacity=1；回顶部再下滚可重复触发；手势上划同样直接切换；面板打开时下滚 scrollY 保持 0（修复了初版误滚底层的问题）。
+
+---
+
+## 2026-11-29 01:40　首屏↔列表双向直达（逆过程）
+
+### 需求
+首屏下滚/上划直接进列表（14:20 已做），现在补逆过程：列表顶部上滚/下划直接回首屏。
+
+### 实现
+重构 `initHeroAnimation` 的滚动拦截为双向：
+- `armed()` = 未锁 && 面板未开；`atListTop()` = `scrollTop() <= dur + 40`
+- `jumpToList()`：未 revealed 时滚到 dur；`jumpToHero()`：revealed 且 atListTop 时滚回 0
+- wheel：`deltaY>0 && !revealed` → 进列表；`deltaY<0 && revealed && atListTop` → 回首屏
+- touch：上划（dy>12）进列表，下划（dy<-12）回首屏
+- 关键：`atListTop` 保证文章**深处**上滚是正常滚动，不被强制回首屏
+
+### 结果
+Chrome 实测：下滚→368/revealed、上滚→0/未revealed；手势上划→368、下划→0；撑高页面到深处 1500 上滚仅到 1380（不误触），回列表顶 368 上滚→0。面板打开时不拦截。
+
+---
+
+## 2026-11-29 13:25　全站审查与清理
+
+### 审查范围
+目录残留、已删功能引用、JS 语法、CSS 僵尸动画、HTML/JS id 一致性、三页冒烟测试。
+
+### 发现与处理
+- **死代码**：`currentTheme()` 定义后从未调用 → 删除
+- **临时文件**：无残留（历次 `_verify*.mjs`/`_v_*.png` 已每次清理；误建的 `hello.html` 已删）
+- **残留引用**：无（`greetLang`/进度条/`greet-sigil`/双纽线 SVG/iframe 等已删功能均无引用；`.greet-ink` 是现任组件）
+- **CSS 僵尸动画**：7 个 keyframes 全部有引用，无残留
+- **id 一致性**：JS 查询的 id 均为静态 HTML 存在或 JS 动态创建；`#year` 无对应元素但有 `if` 保护，不报错（原本未实现，非本次回归）
+- **冒烟测试**：首页 2 文章/3 悬浮按钮/问候语/滚动条正常；文章页 5 代码块=5 复制按钮、进度条已移除；关于页内容头像正常；**运行时错误 0**
+
+### 未改动
+`CHANGELOG.md` 的 855 行是按时间顺序的完整演进日志，结构完好（每条需求→实现→结果），保留。
+
+---
+
+## 2026-11-29 13:32　修正手势逻辑冲突
+
+### 问题
+首页 hero 的 `touchmove` 只判纵向分量（`startY - currentY > 12`），抽屉的 `touchend` 判横向主导。用户斜向滑动（横 100px + 纵 20px）想开集合抽屉时，两套手势同时成立 → **抽屉打开的同时首页误跳到列表**（实测 scrollY=368、drawerOpen=true）。
+
+### 修正
+hero 手势加纵向主导判断，与抽屉对称：记录 `startX/startY`，`|dx| > |dy|*1.4` 时直接 return 交给抽屉；并加 `gestureFired` 标记防一次手势内重复触发。
+
+### 结果
+实测斜滑（横100+纵20）：scrollY=0、抽屉开、不跳页；纯上划仍进列表 368、纯下划仍回首屏 0。另审查确认无其它冲突：面板滚轮不穿透（overlay 锁）、复制按钮不触发页面转场、动效开关全 CSS 覆盖。
+
+---
+
+## 2026-11-29 13:52　封面独立界面化（对照用户两帧截图）
+
+### 需求
+封面做成独立界面（图1：标题+问候居中、无按钮无滚动条），下滑切到文章简录（图2：标题左上、按钮、文章列表+滚动条），顶部上划回封面；封面滑动与滚动条无关。
+
+### 实现与发现
+- `initHeroAnimation()` 给 html 加 `.intro` 标记，update() 同步 `html.revealed`（与 body 一致）
+- CSS：`html.intro:not(.revealed)` 滚动条轨道/滑块设 transparent（保留 10px 占位避免布局跳动），进入文章简录才显示
+- **发现真 bug**：`dur = innerHeight*0.62` 在内容短（maxScroll=368 < dur=558）时永远到不了 p=1，导致滚到底文章态仍卡在中间——问候语 opacity=0.167 不消失、标题只飞到 y=14（目标 24）、文章没全显。修正：`dur = Math.min(innerHeight*0.62, maxScroll())`，resize 同步
+
+### 结果
+Chrome 实测对照两帧：封面态滚动条透明/按钮 opacity0/标题 y307/文章透明；文章态滚动条正常/按钮 op1/标题 y24/问候语 opacity0/文章全显；上滚完全还原。截图与用户图1图2一致。
+
+---
+
+## 2026-11-29 14:00　推翻重做：封面/列表双独立视图
+
+### 背景
+用户对滚动插值方案强烈不满（"太垃圾了，重做"）。根因：把封面和文章简录做成同一滚动页面的两个滚动位置，靠 scrollY 插值驱动标题，导致状态卡中间、问候语残留、位置算不准。
+
+### 重构
+- **HTML**：删 `.hero/.hero-stack/#heroTitle`，改为两个独立视图——`<section class="cover">`（封面：`.cover-title` + 问候 + `.cover-hint` 下滑提示）和 `main`（列表：`#listTitle` + `.posts`）；body 初始类 `view-cover`
+- **CSS**：`body.view-cover` 时 `html:has()` 锁 overflow=hidden + 滚动条透明、`.cover` 显示、`main` 隐藏、fab 隐藏；`view-list` 时反之。封面居中，列表贴左占满宽（`body.view-list .wrap/.posts` 去 max-width）。切换用 opacity+transform .6s 过渡
+- **JS**：`initHeroAnimation()` 重写为二元状态切换——`toList()`/`toCover()` 切 body 类 + scrollTo(0)，650ms 锁；wheel 与 touch（纵向主导、横向交抽屉、顶部判定）双向触发；不再有任何 scroll 进度插值
+- `renderList` 改为同时更新 `#coverTitle` 和 `#listTitle`
+
+### 结果
+Chrome 实测：封面=overflow hidden/cover显/main隐/fab隐；列表=overflow visible/cover隐/main显/fab显；顶部上滚回封面、锁恢复；列表左对齐贴边与用户图2一致；移动端锁滚动正常、面板打开不误切；旧引用零残留。
+
+---
+
+## 2026-11-29 14:00　手机视口对照参考图校准
+
+用户给出两张手机竖屏参考图（1.png 封面 / 2.png 文章简录），要求截图对照。用 390×844 手机视口重新截图（此前一直是桌面横屏，导致判断偏差）。
+
+### 发现差异并修正
+- 参考图1封面**没有下滑提示图标** → 删除 `.cover-hint` 元素与全部 CSS（含 hint-bob 动画）
+- 参考图1标题在约 45% 高度（中部偏上），我在正中 → `.cover` 加 `padding-bottom:8vh` 把内容上推
+- 参考图2标题与文章列表间有**大片留白**（列表在屏幕下半部），我文章紧跟标题 → `body.view-list .posts` 加 `padding-top:clamp(180px,42vh,420px)`，`.list-title` 的 margin-bottom 归零
+
+### 结果
+手机截图与两张参考图一致：封面=标题约45%高度+你好+无图标无按钮无滚动条；列表=标题左上+三按钮+首篇文章约65%高度+大片留白。
+
+---
+
+## 2026-11-29 14:05　标题平滑切换 + 问候语原地淡出
+
+### 需求
+"Chimven的博客"用平滑切换到下一帧，多语言问候语原地淡化消失。此前是两个独立标题交叉淡入淡出，像换页不像连续过渡。
+
+### 实现
+- HTML：合并 `.cover-title`/`.list-title` 为单一 `#siteTitle`（fixed）；问候语 `#greeting` 独立 fixed 定位
+- CSS：`.site-title` 列表态基准（左上 22-34px），封面态用 `--cover-x/y/scale` 位移缩放，`transition:transform .72s`；问候语只 `transition:opacity .45s`、位置不变
+- JS：`measure()` 用 `offsetLeft/Top/Width`（不受 transform 影响）算封面居中位移与缩放比，resize 重测；`initHeroAnimation` 切 body 类驱动
+
+### 结果
+Chrome 实测切换中帧：标题从 x69/y380/scale1.45 连续移到 x26/y148/scale1.05 再到 x20/y118/transform:none；问候语 y 恒为 449、opacity 1→0.15→0（原地淡出）；列表正常。封面/列表截图与用户参考图一致。
+
+---
+
+## 2026-11-29 14:10　标题字号恒定 + 缓和弧线路径
+
+### 需求
+字号不要变，用缓和的路径移动。此前标题有 scale 1.45→1 缩放且直线移动。
+
+### 实现
+- HTML：`#siteTitle` 外包一层 `.title-x`，外层管水平、内层管垂直，两个不同缓动合成弧线
+- CSS：字号恒定 `clamp(28px,7vw,46px)`（移动端 30px），去掉 scale；`.title-x` 用 `cubic-bezier(.25,.46,.45,.94)`、`.site-title` 用 `cubic-bezier(.45,.05,.55,.95)`，各 .9s
+- JS `measure()`：临时禁用 transition + 清零变量 + 强制重排后读基准矩形，算 targetX/Y（否则读到过渡中间态导致位移错误——这是本次踩的坑）
+
+### 结果
+Chrome 实测：字号全程 30px 恒定；路径封面(85,380)→中1(55,342)→中2(33,232)→列表(20,118)，X 先快于 Y，合成弧线非直线；问候语 y449 原地 opacity 1→0。封面/列表截图与参考图一致。
+
+---
+
+## 2026-11-29 14:11　标题移动路径反向
+
+### 需求
+路径反过来。此前 X 缓动快、Y 慢（先横向收拢再上升）。
+
+### 实现
+对调 `.title-x` 与 `.site-title` 的 transition 缓动曲线：X 改 `cubic-bezier(.45,.05,.55,.95)`（后移）、Y 改 `cubic-bezier(.25,.46,.45,.94)`（先升）。
+
+### 结果
+Chrome 实测路径：封面(77,380)→中1(69,257)→中2(47,174)→列表(20,118)。中1 帧 Y 已走 47%、X 仅 14%，改为先垂直上升到顶部再水平滑向左侧，弧线方向反转。
+
+---
+
+## 2026-11-29 14:13　标题提速并与文章简录同帧静止
+
+### 需求
+速度稍微快一点，尽量和文章简录同帧静止。此前标题 .9s、main 淡入 .6s，标题收尾慢半拍。
+
+### 实现
+标题两层 transition .9s → .6s（与 main 的 .6s 对齐），保留各自缓动曲线（弧线方向不变）；JS lock 650ms 不变（留 50ms 余量覆盖 600ms 动画）。
+
+### 结果
+Chrome 实测：300ms 标题(49,178)/main 0.8；600ms 标题到终点(20,118)/main=1——两者同帧静止；800ms 数值不变确认停住。
+
+---
+
+## 2026-11-29 14:17　问候语加速 + 修复上划残影错位
+
+### 问题
+上划回封面时文章简录淡出需 .6s，与正在移动的标题重叠——文章名（"写在开篇"/"远程控制..."）错位到上半部博客名处，形成抽帧。另问候语消失偏慢。
+
+### 实现
+- 问候语淡出 `.45s → .22s`
+- 回封面瞬间消除残影：body 临时加 `.snap-back` 类，CSS `body.snap-back main { transition:none; opacity:0 }` 与 `.fab { transition:none; opacity:0 }`，让文章列表与按钮立即消失；双 rAF 后移除该类恢复过渡（不影响下次淡入）
+- `toCover()` 里先加 snap-back 再切 view-cover
+
+### 结果
+Chrome 实测上划 150ms：main opacity=0、fab=0、问候语已回升 0.93；截图确认无文章名/按钮残影，只有移动中的标题与"你好"。进列表与封面稳定态均正常。
+
+---
+
+## 2026-11-29 14:24　去程直角路径 + 修复关于页/文章页空白
+
+### 严重回归修复
+改首页双视图时把 `main{opacity:0;pointer-events:none}` 写成全局规则，导致关于页/文章页 body 无 `view-list` 类 → main 永远隐藏、页面空白。修法：所有显隐规则加 `body[data-page="home"]` 前缀，其它页面 main 保持默认可见。实测关于页 990 字/文章页 2285 字+5 代码块、main opacity=1。**教训：首页专用状态样式必须限定 data-page，别污染其它页。**
+
+### 去程直角路径
+- 需求：去程（封面→列表）走直角——先上移再左移；回程保持原弧线
+- CSS：新增 `body.to-list` 类，`.title-x`（X）`transition:.3s ... .3s`（延迟）、`.site-title`（Y）`transition:.3s ... 0s`（立即），Y 先走完 X 再动；回程无此类走原 .6s 弧线
+- JS：`toList()` 加 `to-list` 类，650ms 后移除
+
+### 结果
+Chrome 实测：去程封面(77,380)→180ms(77,148)Y到位X未动→360ms(67,118)Y停X动→列表(20,118)，直角折线；回程双向同步推进弧线。
+
+---
+
+## 2026-11-29 14:28　统一双向直角路径（竖慢横快）
+
+### 需求澄清
+用户澄清"原路径指的是直角路径，竖慢横快"——即两个方向都用直角，不是去程直角/回程弧线。
+
+### 实现
+- 删除 `to-list` 方向区分类（JS 与 CSS 全清）
+- CSS 统一：`.site-title`（Y）`transition: transform .4s ease 0s`（先走、慢）；`.title-x`（X）`transition: transform .2s ease .4s`（延迟 .4s 后走、快）；总时长 .6s 与 main 同步
+
+### 结果
+Chrome 实测双向直角：去程封面(77,380)→200ms(77,164)Y走94%时X未动→420ms(64,118)Y到顶X才动→列表(20,118)；回程(20,118)→200ms(20,321)Y动X未动→420ms(25,380)→封面(77,380)。
+
+---
+
+## 2026-11-29 14:31　回程路径改先右后下 + 修正终点偏移
+
+### 需求
+回程反了，路径应该先右后下（此前回程也是竖先，先下后右）。
+
+### 实现
+- CSS 给封面态单独覆盖 transition：`body.view-cover .title-x`（X）`transition-delay:0s`（先走）、`body.view-cover .site-title`（Y）`transition-delay:.2s`（后走）；去程仍用基础规则（Y 先 X 后）。两程都是直角、竖慢横快、总 .6s
+- **修正终点偏移 8px**：`measure()` 原来用 `getBoundingClientRect()` 读基准，回程后可能读到过渡中间态导致 cover-x 偏差。改用 `offsetLeft/offsetTop/offsetWidth`（布局坐标、不含 transform），无需禁用过渡
+
+### 结果
+Chrome 实测回程：列表(20,118)→120ms(69,118)X右移Y未动→240ms(77,123)X到位Y才开始→360ms(77,287)→封面(77,380)与初始完全一致。去程仍先上后左。
+
+---
+
+## 2026-11-29 14:38　重分配竖慢横快（按视觉速度）
+
+### 问题
+此前竖 0.4s / 横 0.2s 是"时长上竖长横短"，但竖距约 260px、横距约 57px，实际视觉速度竖≈655px/s、横≈285px/s——**竖比横快 2.3 倍**，与"竖慢横快"相反。
+
+### 实现
+按距离比例重分配：竖 0.5s（≈520px/s）、横 0.1s（≈570px/s），总时长仍 0.6s 与文章简录同帧。去程竖先横后（X delay .5s）、回程横先竖后（Y delay .1s）。
+
+### 结果
+Chrome 实测回程：80ms X 走完 56/57px、160ms Y 才开始、360ms Y 到 331、终点(77,380)；横≈570px/s > 竖≈520px/s，竖慢横快成立。
+
+---
+
+## 2026-11-29 14:40　双端适配全面审查
+
+### 审查方式
+桌面 1440×900 与移动 390×844 两视口，逐项对照各功能入口与跨页状态。
+
+### 结论（全部通过，无需修改）
+- **封面↔列表切换**：桌面滚轮 / 移动触摸手势，两端都能进列表
+- **设置面板**：桌面滚轮 detent（短卡片上滚关闭）、移动手势上滑展开/下滑收起/再下滑关闭，正常
+- **集合抽屉**：桌面点 fab、移动横滑开，且斜滑开抽屉不误切视图（此前修复仍有效）
+- **代码块复制**：桌面 hover 显示（滚动到可见后 opacity=1）、移动端常显（`@media hover:none`）
+- **分享按钮**：两端都在
+- **字号设置**：首页设大后文章页 `--fs=1.1`、正文 20.35px，跨页生效
+- **深色模式**：首页设深色后文章页 theme=dark、背景 rgb(28,26,24)，跨页生效
+- **关于页/文章页**：两端 main opacity=1、内容正常（此前的 main 全局规则回归已修）
+- **安全区**：`--safe-t/--safe-b` 变量存在（真机取 env()）
+- **运行时错误**：0
+
+### 测试方法坑（非 bug）
+JS 派发 mouseover 不触发 CSS :hover、代码块在视口外时 hover 坐标无效、抽屉手势绑 touchend 而非 touchmove——这些都曾造成误报，用 CDP 真实鼠标/正确事件重测后均正常。
+
+---
+
+## 2026-11-29 14:43　横移恢复原速、只减慢竖直
+
+### 需求
+用户：其实只要在原来上面减慢竖直速度就行。此前按视觉速度把横压到 .1s（瞬移感太强）。
+
+### 实现
+横恢复原来 .2s，竖从原来 .4s 减慢到 .5s：
+- 去程：竖 .5s 先走，横 .2s 延迟 .5s（总 .7s）
+- 回程：横 .2s 先走，竖 .5s 延迟 .2s（总 .7s）
+- main 淡入 .6s → .7s 保持同帧静止；JS lock 650→750ms
+
+### 结果
+Chrome 实测：去程 700ms 标题到(20,118)/main=1；回程 100ms 横动(x64)y不动、200ms 横到位x77、700ms 到封面位(77,380)与初始一致。
+
+---
+
+## 2026-11-29 14:46　回程问候语慢慢显示
+
+### 需求
+回程（列表→封面）时多语言问候慢慢显示出来。
+
+### 实现
+利用 CSS transition 取「目标状态」定义的特性，让双向不同速：
+- `.greeting`（封面态为目标）`transition: opacity .7s ease .35s` —— 回程延迟 .35s 后慢慢淡入 .7s
+- `body.view-list .greeting` 覆盖 `transition: opacity .22s ease 0s` —— 去程快速淡出
+
+### 结果
+Chrome 实测：去程 150ms 问候已 0.11（快淡出）；回程 200ms 仍 0（延迟，标题先动）、500ms 0.33、850ms 0.96（慢慢显现）。
+
+---
+
+## 2026-11-29 14:48　首屏标题纯淡入、无路径移动
+
+### 问题
+刚进首页时标题先在左上基准位渲染，JS measure 设 --cover-x/y 后带过渡飞到中央，首屏出现一次路径移动。
+
+### 实现
+- HTML body 初始加 `booting` 类
+- CSS：`body.booting .title-x/.site-title { transition:none }`、`body.booting .site-title{opacity:0}`；`body.booted .site-title{animation:title-fade .8s ease .1s both}`
+- JS：measure() 设好位移后双 rAF 移除 booting、加 booted——此时标题已在封面位，淡入即可
+
+### 结果
+Chrome 实测 60/200/500/1000ms 标题位置恒为 (77,380) 无位移；opacity 0→0.05→0.76→1 纯淡入。
+
+---
+
+## 2026-11-29 14:54　关于页右上角改小房子回首页
+
+### 需求
+关于页右上角的"关于"按钮换成主页按钮（小房子图标），点击回首页。
+
+### 实现
+- ICONS 新增 `home`（房子屋顶+墙+门 svg）
+- `buildChrome()` 生成 fabAbout 时按 `document.body.dataset.page === 'about'` 切换：关于页用 home 图标 + href=index.html + aria-label「返回首页」；其它页保持 info 图标 + about.html +「关于」
+
+### 结果
+Chrome 实测三页：首页/文章页 href=about.html、isHome=false；关于页 href=index.html、isHome=true、label「返回首页」。点击关于页按钮后跳到 index.html（page=home）。
+
+---
+
+## 2026-11-29 15:03　标签页图标 base64 内嵌
+
+### 需求
+网页标签页图标，用 avatar.jpg base64 内嵌，Apple 风格好看圆角。
+
+### 实现
+- Python PIL 把 1080×1080 头像裁成 **squircle（超椭圆 n=4.5）**——Apple 应用图标的圆角方形，透明背景
+- 尺寸对比：180px base64 9.8 万字符太重 → 选 **64px**（1.5 万字符），favicon 只显示 16-32px 足够清晰
+- 三页 `<title>` 后各加 `<link rel="icon" type="image/png" href="data:image/png;base64,...">`
+
+### 结果
+Chrome 实测三页 icon 均为 `data:image/png;base64,` 开头、长度 15310 字符、页面内容正常。三个 HTML 各约 16-17KB。
+
+---
+
+## 2026-11-30 07:52　设置面板滚动条只在长卡片出现
+
+### 问题
+用户截图显示设置页矮视口下短卡片也出现滚动条。测量发现根因是几何溢出而非状态设定：短卡片固定 40vh，760×400 视口下内容区仅 80px 而内容 229px，必然溢出；而长卡片 80vh 反而装得下（240=240）。
+
+### 实现
+`.sheet-scroll` 基础 `overflow-y:hidden`（短卡片不滚、无滚动条），`.sheet.expanded .sheet-scroll` 才 `overflow-y:auto`（长卡片可滚）。设 `overscroll-behavior:contain` 保留。
+
+### 结果
+三种视口实测 overflowY：短卡片均 hidden、长卡片均 auto；矮视口短卡片不再露出滚动条。
+
+---
+
+## 2026-11-30 12:35　修复封面假滚动条（main 正向位移撑大文档）
+
+### 现象
+封面态右侧出现滚动条，下滑进文章列表后反而消失——与设计相反。
+
+### 根因（逐元素排查得出）
+body `overflow-x:hidden` 让 overflowY 计算成 auto，body 有独立滚动容器。封面态 `main{transform:translateY(6%)}` 把 main 从 top:0 推到 top:54、bottom:954，**正向位移撑大 body scrollHeight 到 954**（视口 900），多出 54px → body 生成滚动条。下滑后 transform 归零、bottom 回 900，溢出消失、滚动条没了。逐个子元素隐藏测试确认真凶是 main（隐藏它 bodySH 从 954→900），不是面板/抽屉。
+
+### 实现
+封面态 main 位移改为**负向** `translateY(-4%)`（top:-36、bottom:864），向上溢出不算入 scrollHeight，文档不再撑大。列表态仍 transform:none。
+
+### 结果
+封面截图无滚动条；列表态加高内容模拟多文章后 scrollY 能到 400（滚动未受影响的回归验证通过）。曾尝试 body overflow-y:hidden 的方案被否决——它让列表完全滚不动（scrollY 恒 0），已回退。
+---
+
+## 2026-11-30 18:10　文章页顶栏（去掉返回按钮，下滑标题+时间停靠到按钮行）
+
+### 需求
+去掉文章页「返回列表」按钮；下滑后标题+日期沿着路径移到左上集合按钮右边；按钮行磨砂、正文不透进去。备份目录 `_backup_2026-11-30_preArticleRefactor/`。
+
+### 实现
+- `post.html` body 后插入 `<div class="article-bar" id="articleBar">`：底层 `.article-bar-bg`（磨砂）+ `.article-bar-x#barX`（`#barTitle` + `#barDate`）。
+- `assets/style.css`：删掉 `.back-link` 三条规则换成顶栏块；`:root` 与两个深色块（`@media prefers-color-scheme:dark :root:not([data-theme=light])`、`:root[data-theme=dark]`）加 `--bar-glass`/`--bar-filter`/`--bar-brd`；打印隐藏列表加 `.article-bar`；`@media(max-width:480px)` 微调字号。
+- `assets/app.js`：`renderPost()` 不再注入返回链接；新增 `initArticleDock()`，`boot()` 在 post 分支调用。
+- 结构完全复用首页封面↔列表的那套「共享标题两图层」范式：`.article-bar-x` 管 X（横 .2s）、`.bar-title/.bar-date` 管 Y（竖 .5s），三层类 `post-arm`（不吃过渡、写起点）/`post-docked`/`post-free`。去程竖先横后（.5s + 延迟 .5s 的 .2s），回程横先竖后，总 .7s。
+
+### 关键决策
+- **静止位用 `offset*`、起点用实时 `getBoundingClientRect()`**：`offset*` 不受 transform 影响，起点 rect 才随真实滚动变化，二者相减才是当前实时位移。每帧重算起点，所以分段滚动过阈值时标题跟着当前位置走，不跳变。
+- **触发阈值** `head.getBoundingClientRect().bottom <= bar.offsetTop + bar.offsetHeight + 8`——即「标题+日期整体没入磨砂条下沿」，迟 8px 触发更像原生。
+- **磨砂浓度调参**：初版 `.84/.66` + blur 12px 实测正文仍能透出轮廓，改为 `.96/.90`（深色 `.94/.88`）+ 专用 `--bar-filter: blur(18px) saturate(170%) brightness(1.08)`。像素统计：条内正文区 <220 灰度占比 0.29%，正文完全不可读。
+- `dx = 241px` 的来源：起点 `.article-bar-x` 静态 left（gutter 48 + 58 = 106）与文章 h1 实际 left（居中栏 ≈347）之差，所以去程「先上后左」的路径天然避开了左上按钮，不撞车。
+
+### 结果
+真 CDP 实测（chrome headless 9225，窗口 1440×900 与移动端 390×844）：
+- 停靠态 `post-docked`：`dx=241px`、`dyT=-117px`、磨砂 `opacity:1`、标题 `left=106/top=29`（=gutter 48 + 58，正是左集合按钮右侧）；回顶 `post-free` 各值归零、标题回到正文原位；再下滑重新停靠。
+- rAF 采样轨迹确认动作分解正确：前 .5s 竖向上（left 恒 347），后 .2s 横向左移（347→106）。
+- 分段滚动 40/80/130 只翻一次类，`dyT` 按 y=130 重算为 -63px；`scrollY=81` 刚回线即翻 `post-free`（无迟滞）。
+- 长标题（23 字「远程控制你的 DeepSeek Harness」）右缘 312 < 容器右缘 1256，不触发省略号、无横向溢出；深色模式停靠正常；无 JS 异常；`.fab-settings` 仍可点（bar `pointer-events:none`，`z-index` 60 < 70）；`docH=986` 与 `innerH=802` 无假滚动条（transform 只在 fixed 顶栏内）。
+- 移动端 390×844：`head.bottom=153 > 90` 未触发，标题静止位于正文原位。
+
+---
+
+## 20:30　文章页「先上后左」三段修复（触发线锚定 + 起飞点回溯）
+
+用户反馈：下滑停靠时「先上后左没实现」，观感是先下后左。三轮 CDP 实测定因与修复：
+
+**第一轮：触发时机太晚（根因一）**
+- 旧触发 `head.getBoundingClientRect().bottom <= bar.offsetTop + bar.offsetHeight + 8`——等标题+日期整体沉入磨砂条下沿才触发。实测 barBot=82，标题顶边在 sy≈75 就已经越过栏位，而旧规则要滚到 sy≈107 才触发，起手偏移已翻负 → 向上变向下。
+- 改为锚**标题顶边**：触发线 = 条高 60% → 80%（`const line = () => (bar.offsetTop + bar.offsetHeight) * 0.8`），起手复现 `dyT` 恒正。回程留 14px 回差（`docked ? r1.top <= arm + 14 : r1.top <= arm`）防抖。
+- 锚顶边而非中心线：4 行高标题下中心线法仍会翻负。
+
+**第二轮：滚动粒度依赖（根因二）**
+- trace5 scrollTo 复测确认修好了；但 trace6 模拟真实滚轮发现 `deltaY=100` 单档直达 sy=100 → 起手 `dyT=-25`（标题翻到栏位上方），又变向下。单阈值法无法跨过「跳变本身越过停靠位」——100px 一档必然越过 75px 的停靠点。
+- 修复：**起飞点回溯**。`offsets(on)` 加参数，去程把起点回溯到标题越过触发线的那一格：
+  `const lift = on ? Math.max(0, line() - r1.top) : 0`
+  `return { dx: r1.left - restX, dyT: r1.top + lift - restT, dyD: r2.top + lift - restD }`
+- 回程不做回溯（副本要落回标题此刻的真实位置），故 lift 只在 on 时生效。
+- 效果：起手姿势恒定在栏位下方，与滚动粒度完全解耦。trace6 复测 `deltaY=100` 与 `deltaY=40` 起手完全一致（`dyT=+44.6`、`dyD=+97.3`），都是先上后左 ✓。
+
+### 验证
+真 CDP 实测（chrome headless 9226，视口 1418×771）：
+- trace5 scrollTo(60)：竖 leg 先走（yT 36→21、yD 114.8→47.1，~500ms），横 leg 后走（x 342→106，1422→1623ms ≈ 200ms）= 先上后左 ✓；回程先右后下 ✓
+- trace7 修正基准后五场景复测（基准改为栏位静止位 restT=21 / restD=47.1，不再用副本停放位）：
+- deltaY=100（滚轮一档）、40（微滚一档）、40+40（两档连滚）、20+20+20（触控板三连滚）四种会触发的输入，起手**完全一致**：dx=236、dyT=+44.6、dyD=+97.3，起手都在栏位下方 → 副本上飞 ✓
+- 运动顺序全部一致：Y 首动 9–10 帧、X 首动 122 帧（≈0.5s 后）= 先上后左 ✓
+- deltaY=20 单档 sy=20（h1top=76 > 触发线 65.6）正确地不触发，仍为自由态
+- `node --check assets/app.js` 通过
+
+### 调试坑（重要）
+- **破缓存必须 `Network.enable` + `setCacheDisabled` 双件**，只调 `setCacheDisabled` 时 `app.js?v=20261130` 仍走缓存，改后第一次复测与基线完全一样（假阴性）。导航 URL 加 `&r=Date.now()`，并用 `Runtime.evaluate` 读 `initArticleDock.toString()` 确认含新代码后才算数。
+- `wsclient.js` 的 .js 后缀导致 ESM import 失败 → 复制为 `wsclient.mjs` 并 `export { connectWS }`。
+- **探针自身基准错误会造成假阴性**：trace6 拿「副本上一个状态的停放位」当基准算 dyT，自由态下副本停在标题原位（yT=96），于是 deltaY=40 那档算出 dyT=-30.4 误判「向下 ✗」；改成栏位静止位 restT/restD 后同样输入算出 +44.6。凡是「从原位飞向目标位」的动画，基准必须锚**目标静止位**，不是元素当前停放位——否则会被自己的探针骗。
+
+---
+
+
+## 20:30+ 文章页「先上后左」三段修复（触发线锚定 + 起飞点回溯）
+
+用户反馈「下滑时日期/标题不是先上后左」。三次定位：
+
+1. **触发时机太晚**：旧规则 `head.bottom <= barBot+8` 约在 sy≈107 才触发，而标题顶边在 sy≈75 处就越过栏位（restT=21），起手偏移 `yT=-55` 已翻负 → 副本先**下**后左。改为触发线锚定标题顶边：`const line = () => (bar.offsetTop + bar.offsetHeight) * 0.8`（0.6→0.8，竖 leg ~44.6px），`const on = docked ? r1.top <= arm + 14 : r1.top <= arm`（14px 回差防抖）。
+2. **滚动粒度依赖**：滚轮一档 ~100px 的单帧跳变会把标题推过停靠位（h1top=76 一点的停靠位在 96-75=21），任何阈值法都会让起手偏移翻负。改为**起飞点回溯**：`offsets(on)` 里 `const lift = on ? Math.max(0, line() - r1.top) : 0`，去程起飞点回溯到标题越过触发线那一格（lift=越过的距离），起手姿势恒定在栏位下方；回程落回标题此刻真实位置，不回溯。
+3. **用户侧缓存未破**（本次根因）：20:30 改的是 app.js，但三个 HTML 里的 `?v=20261130` 查询串没变 → 用户浏览器继续跑缓存的旧 JS，观感仍是旧算法（快速滚动时 `dyT/dyD` 翻负 → 先下后左）。已把 index/post/about 三页的 `assets/app.js`、`assets/style.css` 版本号提升为 `?v=20261201`，浏览器必须重新拉取。**教训：改了 JS/CSS 必须同步提升 `?v=` 查询串，否则用户端看不到修复**（探针侧我自己已踩过一次假阴性）。
+
+**验证**（CDP + rAF 采样器，视口 1418x771，触发线 0.8×82=65.6）：
+- trace5（scrollTo 去程/回程）+ trace7（滚轮五场景）双向通过：deltaY=100 / 40 / 40+40 / 20+20+20 四种输入 post-arm 起手完全一致 `dx=236、dyT=+44.6、dyD=+97.3`，Y 首动 9–10 帧、X 首动 122 帧 = 先上后左；deltaY=20 单档正确地不触发。
+- visual2 逐帧截图复验（v=20261201）：日期副本 top 143→106→65→50→47（竖直 leg ~500ms），随后整块 left 342→106（横 leg ~200ms）= 标准 L 形先上后左。
+
+**探针陷阱**：trace6 曾报 deltaY=40「向下 ✗」是假阴性——它拿副本上一个状态的停放位当基准算位移，而自由态副本停在标题原位（yT=96）。基准必须锚**目标静止位**（restT=21/restD=47.1）。测「A 位飞向 B 位」的动画，位移量一律相对 B 的静止位算。
+
+
+---
+
+## 2026-12-01 00:00　文章页顶栏去灰线、改 mask 渐隐
+
+用户反馈（m01810/m01820）：「上端栏不要用明显的灰线作为边缘，分割感太强了」「我希望是一个逐渐模糊化变透明的效果」。指的是文章页顶部磨砂条 `.article-bar-bg`。
+
+### 实现
+
+1. **定位**：`assets/style.css:400-408`，`.article-bar-bg` 是 `inset:0` 的背景层，原先靠 `border-bottom: 1px solid var(--bar-brd)`（`rgba(84,66,48,.10)`，暗色模式 `rgba(255,255,255,.07)`）收边，而磨砂本身（`--bar-glass` 渐变 + `--bar-filter` 为 blur(18px) saturate(170%) brightness(1.08)）是全层均匀的，于是栏体和正文之间只剩这一根 1px 灰线硬切。
+2. **修复**：删掉 `border-bottom`，改为对整个背景层加竖向 mask，让「模糊+着色」作为整体向下渐隐（`assets/style.css:402-410`）：
+
+   ```css
+   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, rgba(0,0,0,.5) 84%, rgba(0,0,0,.14) 93%, transparent 100%);
+           mask-image: linear-gradient(to bottom, #000 0%, #000 68%, rgba(0,0,0,.5) 84%, rgba(0,0,0,.14) 93%, transparent 100%);
+   ```
+
+   逐行含义：0–56px 全量磨砂 → 69px 处 50% → 76px 处 14% → 82px 完全透明。磨砂里的内容（标题副本/按钮）在 82px 全高内均不受影响，透明的只是最底部 26px。
+3. **版本提升**：index/post/about 三页 `style.css?v=20261201` → `?v=20261202`（app.js 仍 `?v=20261201` 未动），避免用户端缓存旧样式。
+
+### 验证（自写 PNG 解码器做像素级 A/B）
+
+自写 CDP 探针 + PNG 解码（zlib inflate IDAT + 四种 filter 反演），直接对截图算逐行指标；用临时注入旧样式（`border-bottom` + `mask-image:none`）与现行样式同屏对比。测试位：长文 `post.html?slug=dsh-remote-control`，视口 1418x771，滚到 sy=663 使正文段恰好落在视口 50–87px（完整压在 0–82px 栏区内）：
+
+| 观感 | 旧样式 | 新样式（现行） |
+|---|---|---|
+| 灰线本体 | y=81 单独一行 lum=230.0 | 不存在（无任何单行暗线） |
+| 硬边跳变 | y=82 相邻行亮度跳 +18.24 | 最大 <13 且全在正文行内 |
+| 磨砂渐隐 | 0–80 行一律全量磨砂后齐口断 | 0–58 全量 → 60–75 正文逐行显影（模糊度 15.8→93.2）→ 76 后归背景 |
+
+**测试位修正**：opening 短文在 1418x771 下最大滚动仅 ~500px，正文压不进栏区、文本根本不在栏带内会造成假阴性；换 body 2710 字的长文（docHeight 4353）才有可用的压栏文本。
+
+### 待办
+
+用户需 Ctrl+F5 硬刷新（`?v=20261202`）后观感确认。
+
+
+---
+
+## 2026-12-01 00:05　渐隐界线下移（68% → 78%）
+
+用户反馈（m01915）：「渐变界线下移一点」。即磨砂全量区再往下延伸一小段，渐隐带整体下移。
+
+### 实现
+
+`assets/style.css:408-409` 的 mask 停靠点从 `#000 0%, #000 68%, rgba(0,0,0,.5) 84%, rgba(0,0,0,.14) 93%, transparent 100%` 改为：
+
+```css
+mask-image: linear-gradient(to bottom, #000 0%, #000 78%, rgba(0,0,0,.5) 89%, rgba(0,0,0,.14) 96%, transparent 100%);
+```
+
+全量磨砂区 56px → 64px（+8px），渐隐带仍收在 82px 全透明；停靠点从 68/84/93 顺移到 78/89/96。三次试值 68% → 74% → 78%，最终取 78%（5px 太轻，同位置实测亮度只差约 8 级）。
+
+index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
+
+### 验证（同一位点逐行亮度对比）
+
+同一测试位（长文帖、1418×771、sy=663，正文段落在视口 50–87px），三次版本的行平均亮度：
+
+| 行 y | 68%（v=…02） | 74%（v=…03） | 78%（v=…04） |
+|---|---|---|---|
+| 60 | 242.6 | 247.9 | 247.9 |
+| 64 | 230.2 | 238.2 | 246.1 |
+| 70 | 221.9 | 227.1 | 231.5 |
+| 75 | 196.9 | 202.9 | 207.4 |
+
+正文"显影起点"从 y=60 挪到 y=64（渐隐带整体下移 4px），底部 y=77 以后三版一致回到背景 248.2、无任何暗线；磨砂渐隐依旧是连续渐变、无硬边。
+
+
+---
+
+## 2026-12-01 00:08　磨砂扩散糊化 + 停靠日期上移贴标题
+
+用户反馈（m01955）：「还要扩散糊化的磨砂玻璃效果，然后时间标签往上移动一点和标题靠近一点」。
+
+### 实现
+
+1. **磨砂扩散糊化**（`assets/style.css:59-60` 及暗色 `96-97`/`121-122`）：
+   - 模糊半径 `blur(18px)` → `blur(30px)`（+67%），`saturate(170%)` → `saturate(185%)`；亮色 `brightness(1.08)` → `1.14`，暗色 `1.05` → `1.10`。
+   - 玻璃着色通透度同时放开：亮色 `rgba(251,248,242,.96→.92, .9→.82)`，暗色 `.94→.90 / .88→.78`。原先 96%/90% 近不透，背后的模糊根本看不出来；放到 92%/82% 后，滚动到底部正文会以**柔雾**形式从栏带下方透出。
+2. **停靠日期上移贴标题**（`assets/style.css:414`）：`.article-bar-x` 的 flex column `gap: 3px` → `gap: 1px`。日期在标题下方（column 布局），缩小 gap 即日期上移 2px。实测 `#barTitle` top=21/bottom=44、`#barDate` top=45，间距 **1.0px**。
+3. 三页 `style.css?v=20261205` → `?v=20261206`。
+
+### 验证（同一位点 A/B，sy=663）
+
+| 指标（行平均亮度/纹理） | 旧：blur18 + 96/90 | 新：blur30 + 92/82 |
+|---|---|---|
+| 全磨砂区 y=0-62 | lum 247.7–248.2、dif 0–1.8（纯色带） | lum 248.6–249.3、dif 0–2.0（柔雾可见） |
+| 渐隐区 y=64-76 | dif 4.5→71.7 | dif 4.0→71.4（过渡形状不变） |
+| 栏内标题/日期 | 在磨砂上层，始终清晰 | 同左， unaffected |
+
+磨砂带整体更亮更"糊"、底部渐隐曲线不变；标题与日期改为 1px 相贴。
+
+
+---
+
+## 2026-12-01 00:42　文章页新增 Markdown 下载圆钮
+
+用户需求（m02092）：「在文章分享胶囊按钮左边加一个圆形下载按钮，点击即可下载该页面的 markdown 格式的文件」。
+
+### 实现
+
+1. **assets/app.js:442-444**（renderPost 页脚模板）：在 `#shareBtn` 之前插入 `#dlBtn`——36px 圆形玻璃钮，内嵌下载图标（`M12 3v12M7.5 10.5 12 15l4.5-4.5M4 20h16`）。
+2. **assets/app.js:455-467**：点击后取 `posts.json` 里该篇的 `content`（本身就是 markdown），前面拼 `# 标题\n\n`，以 `text/markdown;charset=utf-8` Blob + 临时 `<a download="<slug>.md">` 触发下载；锚点与 objectURL 延迟 5s 回收（立即移除会打断部分浏览器的下载）。
+3. **assets/style.css:516** `.article-foot` 加 `gap: 9px`；新增 **.dl-btn**（528-543 行）圆形磨砂：同 `--glass-brd/--glass-bg/--card-filter/--glass-shadow`，hover 变强调色并上浮 2px，`:active` 回落。
+4. 三页 `style.css?v` 与 `app.js?v=20261201` → **`?v=20261209`**。
+
+### 验证（CDP + headless Chrome，长文 docked 页脚位）
+
+- 布局实测：`#dlBtn` x=560 y=833 w=36 h=36；`#shareBtn` x=605 w=131；**间距 9px**，分享胶囊右侧不动。
+- 点击链路：mousePressed/Released 命中按钮 → `Page.downloadWillBegin` 触发 blob 下载，**totalBytes=4040 全额 received**；捕获到的锚点 `download="dsh-remote-control.md"`，读回文件头 `# 远程控制你的 DeepSeek Harness\n\n[DeepSeek Harness](https://github…`、尾 `…到时把链接补在这里。\n`，即「一级标题 + 原始 markdown」完整无误。
+- headless 环境该 blob 下载最终以 canceled 收场（无头 Chrome 不落盘的老毛病），真实浏览器走正常下载保存流程；文件内容已用 `fetch(blobUrl)` 读回逐字节确认。
+
+
+---
+
+## 2026-12-01 00:53 停靠日期贴标题 0px + 关于页内容刷新
+
+用户（m02202）：「顶端栏的时间标签在向上移动一点，靠近一点顶端栏的标题；最后更新一下关于页相关内容」。
+
+### ① 日期再上移贴标题
+
+- `assets/style.css:414`：`.article-bar-x` 的 flex column `gap: 1px` → `gap: 0px`。原来 date 在 title 下方、gap 撑开 1px，改 0 后两行直接相贴。
+- 实测（1418x771，sy=663 docked）：`#barTitle` top=21/bottom=51、`#barDate` top=51（间距归零）、标题组 21→72，仍在 82px 磨砂带内，不压渐隐界；标题宽 269px 不截断（scrollW==clientW）。截图 `frames2/gap0.png`。
+
+### ② 关于页内容刷新（posts.json 的 site.about）
+
+- 关于页文案仍是改版前的版本（"左上角主题切换 / 设置面板"等描述与现行界面不符），重写 six 段：目录结构 / 内容与数据 / 渲染 / 视觉 / 交互 / 部署。
+- 新增/修正点：置顶篇图钉、应用注入右上悬浮按钮组、液态玻璃覆盖设置面板与顶栏磨砂、squircle favicon base64 内嵌、文章页顶栏飞入+渐隐、三横抽屉 / 齿轮面板短长两态 / 叹号首页图标切换、分享胶囊复制链接 + 左侧圆钮下载 Markdown 原文。
+- `fetch('posts.json', { cache: 'no-cache' })`（assets/app.js:91）故 JSON 改动即时生效；style.css/app.js 版本仍三页同步 `?v=20261210`。
+- 渲染实测：6 个 h3、9 li、1 代码块、5 strong、正文 1178 字；docH=2464。截图 `frames2/about_v.png`（首屏）、`about_v2.png`（次屏）。
+
+### 待用户 Ctrl+F5 验收
+
+顶栏 gap=0 的相贴效果与关于页新文案。
+
+
+---
+
+## 2026-12-01 10:42 时间标签继续上移（行高收紧）
+
+用户（m02321）：「时间标签继续上移」。
+
+- `assets/style.css:418-422`：给 `.bar-title, .bar-date` 补 `line-height: 1.3`（此前两行继承 body 行高，标题盒 30px / 日期盒 20px）。行高收紧后标题盒 22.1px、日期盒 15px，日期的 top 不再由松垮行高撑开。
+- 实测（1418x771、post.html?slug=dsh-remote-control、sy=663 docked）：`#barX` 21→58（原 21→72）；`#barTitle` 21→43；`#barDate` **43→58**（原 51→72，上移 8px）。Range 文字盒：title textTop=21/bottom=42、date textTop=43/bottom=57，文字间距 1px，紧贴但不打架。
+- 截图 `frames2/date_up.png`。三页 `?v=20261211`。
+- 注：flex `gap` 不接受负值，「再上移」不能靠负 gap，收紧 line-height 才是可落地手段。
+
+### 待用户 Ctrl+F5 验收
+
+日期与标题的最终距离；若想再近可在 1.3 基础上继续下调 line-height（不糊字下限约 1.15）。
+
+
+---
+
+## 2026-12-01 10:52 备份更新
+
+按旧备份目录的组织方式，快照当前站点状态：
+
+- 新目录 `_backup_2026-12-01_dockDateTight_aboutRefresh/`：index/post/about 三页、posts.json、CHANGELOG.md、README.md、prompt2611261922.md、avatar.jpg、assets/style.css（37.5KB）、assets/app.js（36.1KB）、assets/fonts/ 三个 woff2、.workbuddy/memory/ 四个日记。共 17 个文件、2.19MB。
+- 该快照覆盖的功能态：顶栏磨砂渐隐、gap 归零 + line-height 1.3 的日期贴排、标题 17px、文章页 Markdown 下载圆钮、分享胶囊、三横抽屉、齿轮短/长面板、about 六段式重写、favicon squircle。
+- 旧备份 `_backup_2026-11-30_preArticleRefactor/` 保留不动（两个目录并行，便于回滚到改版前）。
+- 未纳入备份的散落调试截图（`_shot_*.png`、`_verify_*.png`、`_repro_stale.png`）与旧备份的收录口径一致。
+
+
+---
+
+## 2026-12-01 11:08 滑动条淡橙 + 代码框语言标签
+
+用户需求：「所有滑动条都将背景和指示箭头设置为透明，主体换成淡橙色；其次，所有代码框的左上角标注 code 或者 bash，右上角的复制按钮小一点，注意：二者都应该固定位置，不应该随滑动条移动而移动」（m02413，m02435 更正为滑动条）；随后追加「或者代码框按照书写的语言写在左上角，比如 json、c、python、js、node 等等」（m02470）。
+
+### 滑动条（assets/style.css:132-181）
+- `--sb-track` 由 `rgba(127,127,127,.07)` / `rgba(255,255,255,.05)` 改为 `transparent`（轨道背景透明）；深色主题与 `prefers-color-scheme` 分支同步。
+- `--sb-thumb` 由灰改淡橙：亮色 `rgba(196,99,63,.34)`、hover `.52`、active `.72`；深色 `rgba(224,138,102,.30/.50/.70)`。
+- 新增 `::-webkit-scrollbar-button { display: none }`（指示箭头不绘制）；Firefox 分支 `scrollbar-color` 的 track 参数随之透明（实测计算值 `rgba(196,99,63,.34) rgba(0,0,0,0)`）。
+- 生效范围：页面 body、设置面板 .sheet-scroll、集合抽屉 .drawer、代码块 pre、以及代码块内横向溢出滚动条。
+
+### 代码框（assets/app.js:20-33、assets/style.css:488-536）
+- mdToHtml 结构改为 wrapper：`<div class="code-block"><span class="code-lang">…</span><copyBtn><pre><code data-lang="…">…</code></pre></div>` —— 语言标签与复制按钮是 wrapper 的绝对定位子元素、不在滚动容器 pre 内，横向滚动时纹丝不动。
+- 左上角新增 `.code-lang` 磨砂小胶囊（mono 10.5px、blur(10px) saturate(160%)、pointer-events:none）：`langTag()` 按 fence 书写原样输出（json / bash / python / js / node…），空 fence 记为 `code`。
+- `.code-copy` 30×30 → 22×22（圆角 8→7、图标 15→12、top/right 10/12→8/8）；`.prose .code-block` 整块接管原 `.prose pre` 的背景/圆角/边框（内层 pre 再加 `padding:36px 18px 16px`、`overflow-x:auto`），旧的 `padding-top:40px; padding-right:44px` 规则删除。
+
+### 实测（CDP，1418x771，?v=20261212）
+- 文章 dsh-remote-control 五个 fence 标签 = bash / bash / bash / json / bash（data-lang 一致），按钮 22×22 top:9 right:9。
+- 固定性：向首个代码块注入 600 字符长行制造真实溢出，`pre.scrollLeft` 0→4253，标签 left=345、按钮 right=1051 像素级不变，且 `pre.contains(标签/按钮)` 均为 false。
+- 交互：真实鼠标悬停 opacity 0→1；点击复制 class 变 `code-copy done`、aria-label 已复制（clipboard 写入成功）。
+- 截图 frames2/code_lang.png（bash 胶囊 + 小按钮）、sb_orange.png（右侧淡橙滑块/透明轨道）、sb_drawer.png、sb_sheet.png。
+
+## 2026-12-01 19:40 滚动条去箭头：滚动宿主重构为 .page-scroll
+
+用户需求：「关于滑动条的问题，这个滑动条问题 advice 端测试怎么都测不出来，因为我在测试过程中认为是 judge 端（Chrome）的默认样式，它并没有响应 webkit 的那个伪元素，现在我想让你把测试环境改成我的本地环境中有的浏览器，在本地环境中测试」（m02506）。
+
+### 根因（跨端行为差异）
+- Chromium 121+ 起桌面端默认 overlay 滚动条（不占布局、无箭头），但**页面级（html/body）滚动条在 Windows 上仍走非 overlay 经典绘制**，于是两端 ▲▼ 一直出现在页面右侧；而 ::-webkit-scrollbar 只在「经典滚动条」模式下生效，overlay 模式下被忽略。macOS 上曾因叠加滚动条策略两头都测不到，所以早前误判为「伪元素不响应」。
+- 结论：要稳定去掉箭头必须**让滚动发生在元素容器上**（元素级滚动条始终是经典绘制、伪元素必然生效），而不是继续和 html/body 较劲。
+
+### 实现（滚动宿主重构）
+- `assets/style.css:201-209` 新增 `.page-scroll` 滚动宿主（assets/app.js:796-799 给 body 加该容器）：`height:100%`（body 高 = 视口高）、`overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain`。
+- `assets/style.css:198`：`html,body {height:100%; overflow:hidden}` 视口不滚；`assets/style.css:181-183` 封面态 `body.view-cover .page-scroll{overflow:hidden}`（封面平整不露条，等于原 `html:has(body.view-cover)::-webkit-scrollbar{width:0}` 的效果）、`html.overlay-open .page-scroll` 同步锁滚。
+- `assets/style.css:132-181` 滚动条块改为四个宿主（page-scroll / sheet-scroll / drawer / 代码块 pre）同一套双轨：标准属性关进 `.ff`（仅 Firefox，Chromium 两条标准属性都不生效）、::-webkit 全套 width:6px、track 透明、thumb 淡橙圆角、button display:none（含四个实名伪类）、corner 透明；封面态 page-scroll 锁 overflow:hidden 直接无条。
+- 抽屉/代码块 pre 未进 ::-webkit 名单是有意的：Chromium 对元素容器默认绘制的就是「细 overlay 条、无箭头、不占布局」，与设计稿一致；Firefox 走 `.ff` 分支的 scrollbar-color/width:thin。
+- 首页滚动宿主切换 `window → document.querySelector('.page-scroll') || window`（assets/app.js:777-778）；封面→列表仍由 window 级 wheel/touch 驱动（assets/app.js:616-638），列表内滚动走 .page-scroll；无 `view-cover`（文章页/关于页）封面转场无效。
+
+### 实测（CDP 本地 Chrome 实站，620x560 与 390x844 双视口，?v=20261214）
+- 桌面：index 列表态 psh 746>psch（.page-scroll 可滚），thumb 320+px 一段色 232,197,180（淡橙）、右缘无其它像素；post dsh-remote-control psh 4279/opening 1032，滚 400 → body `post-docked`、回 0 → `post-free`（底栏 dock 未回归）；about psh 2570 正常滚动；三页无 console 错误；cover→list→cover 转换正常。
+- 移动 390x844：cover 平整（.page-scroll overflow:hidden）；上划手势 → view-list、.page-scroll psh 779 可滚；抽屉开合正常（内容 746 不溢出）；设置面板短→长正常（expanded 后 scroll 517/517、overflow-y:auto）。
+- 像素复核（PIL 阈值 >60 严格口径，右缘 16 列逐行）：post/about/home 均只有「单段等宽淡橙 thumb」，无 thumb 外的额外像素（早期 (317,321) 5px 疑点为卡片浅色内容 Δ≈15，非滚动条）。
+- 截图 _sb3/post_dsh-remote-control.png、about_scrolled.png、home_list.png、m_home_list.png、m_drawer.png、m_settings.png。
+
+### 状态
+滚动条去箭头目标已在本地 Chromium 实站闭环（m02506）。
+
+## 2026-12-01 20:14 上下篇底距等距化 + 版本号修正
+
+用户需求：「文章页底部的上下篇按钮做的离底部空出一些距离，但是要等距」（m04618）。
+
+- `assets/style.css:580`：`.pager` 由 `margin-top:34px` 改为 `margin: 34px 0 var(--gutter)`——底部留白 = 左右缩进（`--gutter: clamp(20px,5vw,48px)`，style.css:69）。滚到文章末尾时，上下篇距视口底边的距离 = 距所在栏左右边的距离，四边等距；≤560px 单列态同样成立。
+- 版本号修正：此前几轮改动只改文件没提版本，三页 `style.css?v=20261201` 一直是旧号（备份目录里才是 20261211）；本次 index/post/about 三页统一 `?v=20261215`（style.css 与 app.js 均含本轮之前的滚动宿主改动，务必让用户端拿到新CSS）。
+- 实测（CDP 本地 Chromium，?v=20261215）：1280×800 滚到底 pager margin-bottom=48px、底边距视口 48px；390×844 单列态底距 25px = 左缩进 25px（右 31px = 25 + 6px 自绘滚动条占位）。
+- 截图 _sb3/pager_desktop.png。
+
+## 2026-12-01 20:40 上下篇卡片统一定高 + 顶栏回顶兜底加固
+
+用户需求：「上下篇切换卡片显然不是齐平的，dsh那篇明显高于写在开篇」（m04689）。
+
+- 实测定位（_sb3/verify_pager_w.py，14 档视口 1440→390 双文章页）：两篇文章各只有一个可见卡（opening 页右格=下一篇 dsh、dsh 页左格=上一篇 写在开篇）；宽视口下两卡都是 80px/单行标题，唯一分叉在 620×560——dsh 标题「远程控制你的 DeepSeek Harness」折成 2 行（ttlH 44、卡高 102），写在开篇仍 80px，正是用户看到的「dsh 那篇更高」。
+- `assets/style.css:583`：`.pager a` 由内容高度改为**定高 102px = 2 行标题卡的实测高度**（32 padding + 21 lbl + 5 + 44 ttl）+ `display:flex; flex-direction:column; justify-content:center`（内容垂直居中）。无论标题 1 行还是 clamp 到的 2 行，所有上下篇卡片等高齐平；`-webkit-line-clamp:2` 兜住超长标题。
+- 配套加固（m04677「文章页下滚后顶部栏标题出现后再滚回顶部不消失了」）：本地三视口（1280×800 / 1440×900 / 1920×1080）×两篇文章、真实滚轮 + 快滚往返 + 中途停留均**无法复现**（回顶末态一律 post-free、xVis hidden、tOp 0）。仍在 `assets/app.js:767` tick() 加兜底：`atTop = scroller.scrollTop <= 16` 时为 false 强制 undock——回到顶部必然消失，防御实机惯性/回弹滚动把末态停在 docked 的情况。
+- 实测（_sb3/verify_v16.py / verify_v16c.py，?v=20261216）：620×560 / 1280×800 / 390×844 三视口两篇文章，`.pager a` 高度全部 102，ttl 宽 318=满内容宽、标题单行不意外折断（截图 _sb3/pager_v16_next.png）；1440×900 dock 三态：滚 600→post-docked/xVis visible/tOp 1，回 0→post-free/hidden/0，回 12px（兜底区间）→同样 free/hidden/0。
+- 版本号：三页 `style.css?v=20261216`、`app.js?v=20261216`（app.js 本轮首次改动，版本从 20261201 直升）。
+
+## 2026-12-01 21:20 上下篇卡片「间隔一致」：卡内槽位钉死 + 移除 line-clamp
+
+用户需求：定高后仍「间隔还是不一样」（m04773）。截图分析只有 2 篇文章，两卡分别在两个文章页：A=上一篇/写在开篇（1 行标题）、B=下一篇/远程控制你的 DeepSeek Harness（标题在卡内偏低、截图被裁）。
+
+- 根因：等高度≠卡内间距一致。Range 实测（_sb3/verify_ttl4.py）所有情形 cardH=102、lblBox=[19.5,33.5]、ttlBox=[40.5,84.5] 完全一致，但用户设备（疑似 ≤300px 或手机/字体差异）下 dsh 标题折 2 行，而 `-webkit-line-clamp` 的 -webkit-box 布局会把**单行内容**在双行槽内**垂直居中**：1 行卡标题墨 y≈55-78（label→标题隙≈24px），2 行卡标题墨 y≈44 起（隙≈13px）→ 两卡 label↔标题墨距 24 vs 13，即用户看到的「间隔不一样」。app.js:456-458 确认 pager 模板无前导换行，排除幽灵空行。
+- 修复（`assets/style.css:587-588`）：`.pager .lbl` 固定标签槽 `height:18px; line-height:18px; overflow:hidden`；`.pager .ttl` 改 `line-height:22px; height:44px; overflow:hidden` 并**移除 `display:-webkit-box / -webkit-line-clamp / -webkit-box-orient`**——line-clamp 的 -webkit-box 布局正是部分浏览器把单行内容在双行槽内垂直居中/产生空行的根源。改普通块级流顶对齐 + 强制行高 + 固定双行槽后，标签行盒与标题第一行行盒的位置被钉死。
+- 代价：极端 3 行标题硬截断、无「…」省略号（本站两篇标题最宽 2 行，300px 实测 2 行恰好放得下 84.5px，不会触发）。
+- 验证（_sb3/verify_ttl5.py / verify_final.py）：自然 2 行（300×700）、注入 2 行标题、注入 1 行标题、两篇文章四个方向，lblBox/ttlBox/首行 rect（[42.5,60.5]）全部一致；截图 _sb3/final_next_1line.png、final_prev_1line.png、final_next_2line.png，无 console 错误。三页版本号 v=20261217。
+
+## 2026-12-01 23:05 上下篇卡片恒定贴底（flex 链 + margin-top:auto）
+
+用户需求：「我是说距离页面最底部长度不同」（m05018）——在 DSH 侧边栏预览两篇文章页时，发现上下篇卡与视口底边的距离两篇文章不一样（[m05024：可能是侧边栏预览显示的问题]，[m05025：显示]）。
+
+### 根因（复现成功）
+- 滚动宿主重构后 main{min-height:100vh}（assets/style.css:268）且 .page-scroll 高=视口 → **短文页内容矮于视口时整页不可滚**，卡片悬在视口中部、下方大片米白；长文页滚到底则贴底。
+- CDP 实测（430×1200）：opening（写在开篇，312 字符）scrollable=False gapBottom=**135.1px** vs dsh-remote-control scrollable=True gapBottom=**21.8px**。
+- 窗口高度低于短文内容的尺寸（430×900/700、390×844）两页本就一致（21.1 vs 21.8）——即用户所见差异 = 「侧边栏预览窗口比开篇短文高」这一真实场景，不是渲染 bug。
+
+### 实现（仅 body[data-page="post"] 生效，index/about 不受影响）
+- assets/style.css 在 .article 规则之后新增 flex 链：.page-scroll{display:flex;flex-direction:column}、main{flex:1;display:flex;flex-direction:column}、.wrap{flex:1;display:flex;flex-direction:column}、#article{flex:1;display:flex;flex-direction:column}、.pager{margin-top:auto}。
+- 卡片恒被推进容器底部，距底部恒为 --gutter；长文页行为与修复前完全一致。
+
+### 验证（_sb3/verify_pin.py，视口 430×1200 / 900 / 700 / 390×844）
+- opening gapBottom = 21.5 / 21.6 / 21.6 / 20.3；dsh-remote-control = 21.9 / 21.9 / 21.9 / 19.9，差值 ≤1.5px（--gutter 随宽度：430→21px、390→20px）。
+- 截图 _sb3/compare_pin_before_430x1200.png / compare_pin_after_430x1200.png（466×2504，上 opening 下 dsh）。
+- 回归：post/index/about 三页 0 个 Runtime.exceptionThrown，index 封面态渲染正常。
+
+### 踩坑（两条测试教训）
+- headless Chrome profile 缓存了同 URL 的 style.css，修复后首次跑出的数字与修复前完全一样（假阴性）→ CDP Network.setCacheDisabled{cacheDisabled:true} + 导航 URL 加唯一 ?run=<ms>。
+- 首跑 dsh 页 scrollHeight 偏小 661px 是字体冷缓存导致，复跑两次一致 → 以第二次起的数字为准。
+
+### 版本号
+三页 style.css?v=20261218（用户端需 Ctrl+F5 强刷才生效）。
+
+## 2026-12-02 00:55 修复底部胶囊与上下篇卡贴死（margin-top:auto 吃掉了 34px 间距）
+
+用户反馈（m05560，附截图）：「这几个卡片叠在一起了」——文章页底部下载/分享胶囊与上一篇卡贴死，间距 0。
+
+### 根因（CDP 实测 _sb3/probe_gap.py）
+- 12-01 23:05 的贴底修复给 post 页加了 `body[data-page="post"] .pager { margin-top: auto }`（style.css:426），它覆盖了 `.pager { margin: 34px 0 var(--gutter) }` 的 34px 上间距。内容刚好撑满视口时（绝大多数视口）auto 计算为 0 → .article-foot 底边与 .pager 顶边 gap **=0**。
+- 实测 9 视口 × 2 篇文章：除 430×1200 短页（剩余空间 122px）外，其余 gap 全部 0px；bottomGap（贴底）本身正常。问题出在 probe_final 只测了「pager 距底」没测「foot↔pager 上间距」，属漏检——上下方向的间距测全才能发现。
+
+### 实现（assets/style.css:573，一行）
+- 固定间距挪到上面那个元素的 margin-bottom：`.article-foot { margin-top: clamp(40px,7vw,58px); margin-bottom: 34px; ... }`。理由：auto margin 只吃剩余空间，34px 固定间距挂 foot 底部不再被吃；短页总间距不变（34 + 剩余空间），长页保持贴底。
+- 三页 `style.css?v=20261202b` → `?v=20261202c`。
+
+### 验证（probe_gap.py 复跑，?v=20261202c）
+18 组合（2 文章 × 9 视口）全 PASS：gap=34（430×1200 短页 122.1 = 34 + 88.1 剩余空间）、bottomGap 仍 = --gutter（19.5–48.2px）、pager 恒贴底、pills 右对齐不变。正文列宽（wrapW ≤ 视口、psOX=0）未回归。
+
+## 2026-12-02 01:10 文章页主标题可点击（与顶端栏标题同功能：返回文章列表）
+
+用户需求（m05611）：「文章页最顶端的标题可点击，功能与顶端栏标题一样」。
+
+### 行为
+- 顶端栏标题（`#barX`）本质是 `<a href="index.html" aria-label="返回文章列表">`（post.html:30）——点击回文章列表，并由 initPageTransitions 的 veil 淡入过渡接管跳转。
+- 主标题做成同款：整块 h1 区域可点击，行为完全一致（同 href、同 aria-label、同 veil 过渡）。
+
+### 实现（两处）
+1. assets/app.js:443：`<h1>${esc(post.title)}</h1>` → 外包 `<a class="title-link" href="index.html" aria-label="返回文章列表">`（h1 元素本身不动，initArticleDock 的 `getBoundingClientRect()` 测量与 `t.textContent = h1.textContent` 均不受影响——已实测验证）。
+2. assets/style.css:480-489：`a.title-link` display:block / color:inherit / 无下划线；hover 与键盘 focus-visible 时 h1 变强调色 + 1px 细线「扫入」动画（复用 post-card h3 的 background-size 扫入语言，非常驻线；`.prose a` 是常驻细边，大标题不沿用以免视觉过重）。
+- 三页 `style.css?v=20261202c → 20261202d`、`app.js?v=20261217 → 20261202d`（本次动了 JS，必须提级否则旧 app.js 不会渲染链接）。
+
+### 验证（_sb3/probe_title.py、probe_title2.py、probe_title3.py）
+- 结构：桌面 1440、移动 390 下 `href=index.html`、`aria-label=返回文章列表`、cursor:pointer、h1 颜色/宽度与改动前一致（标题文字不变）。
+- hover（真实 CDP mouseMoved）：computed color 由 `rgb(36,33,29)` → `rgb(196,99,63)`、background-size `0% 1px` → `100% 1px`（两端视口均生效）。
+- 点击：滚回顶部后真实点击标题 → 跳转 `/index.html`、`data-page=home`、veil 正常退场（两端视口均 PASS）。
+- dock 联动：滚到底仍正常触发 `body.post-docked`、栏内标题文字同步；滚回顶部解锁 `post-free`。
+- 窄视口回归：2 篇 × 7 视口（1440→280）全 PASS——wrapW ≤ 视口（820/424/384/354/314/274）、psOX=0、越界元素 0、footer↔pager 间距仍 34px、pager 仍贴底（--gutter）。
+- 控制台 0 error / 0 exception。
+## 2026-12-02 12:45 部署准备：git 仓库初始化 + Pages 上线指南
+
+用户需求（m05674）：「我想部署到github服务器上了，但是还没申请github的服务器」。
+
+### 澄清
+- GitHub Pages **不需要申请/审核**：免费注册 GitHub 账号 → 建仓库 → push → Settings→Pages 打开开关即可。免费账号要求仓库公开。国内访问 github.io 基本可用。
+- 用户站点（仓库名 = `用户名.github.io`，网址根路径）vs 项目站点（任意仓库名，网址 `/仓库名/`）——本站全相对路径，两种形态都不用改代码。
+
+### 本轮改动
+- `.gitignore` 新建：排除 `Python/`(167M)、`_sb3/`(690M chrome profile)、`_sb2/`、`_sb_*.html`、`_sbtest*.html`、`_sb4.html`、`_cdp.py`、`_shot_*.png`、`_verify_*.png`、`_repro_*.png`、`_backup_*/`、`.workbuddy/`、`%SystemDrive%/`（某工具未展开环境变量残留的 Windows Caches 目录，首提交时误入过、已 git rm --cached + amend 剔除）。仓库最终只含 16 个站点/说明文件。
+- `404.html` 新建：自包含（inline CSS，不依赖 app.js），Pages 自动启用；用站点设计语言（米白/衬线/--accent 描边胶囊）。
+- `DEPLOY.md` 新建：逐步上线指南（注册→建库→push 命令→Pages 开关→验收→更新流程→自定义域名/国内备选）。
+- `README.md` 部署节更新：注明仓库已初始化，指向 DEPLOY.md；命令块改为「只关联远程 + push」。
+- `git init -b main` + 首次提交（作者暂用 Chimven/chimven@local，待用户配置真实身份后 `git commit --amend --reset-author` 或直接以该身份后续提交）。
+
+### 验证
+- 全站零绝对路径（grep 确认 HTML/JS/CSS 无 `/xxx`、无 `<base>`、fetch('posts.json') 相对）→ 用父目录起 http.server 模拟 Pages 项目站点子路径：`/blog/` 下 index/post/about/posts.json/style.css/app.js/三个 woff2/avatar.jpg/404.html **全部 200**，项目站点形态无需改任何代码。
+
+### 待办
+- 用户注册 GitHub 后：建仓库 → 按 DEPLOY.md 第三步设置 git 身份 + `git remote add origin` + `git push -u origin main` → Settings→Pages 选 main/(root) → 1-2 分钟后验收。
+## 2026-12-02 13:20 部署身份就绪（等建仓+推送）
+- 用户提供 GitHub 身份：用户名 **Chimven**、邮箱 **2797151759@qq.com**、目标网址 https://chimven.github.io/。
+- 本地 git 身份已配置为该身份；远程 `origin` 已指向 `https://github.com/Chimven/Chimven.github.io.git`。
+- 三次提交合并重写为一次干净提交 `d44e2a3`（作者 Chimven，含全部 16 个站点文件）——仓库即待推送状态，用户只需 `git push -u origin main`。
+- posts.json 的 GitHub 链接占位 `https://github.com/` → `https://github.com/Chimven`（JSON 已校验通过）。
+- DEPLOY.md / README.md 部署节按真实身份改写（去占位符）：用户站点方案、单条 push 命令、Pages 开关步骤、GCM 授权说明、报错排查。
+- 待办（仅用户侧）：注册 Chimven 账号 → 建仓库 `Chimven.github.io`（Public、无 README）→ push → Settings→Pages 开 main/(root) 开关 → 验收。
+
+## 2026-12-02 14:00 推送成功 + 待开 Pages 开关
+- 改名方案生效：用户把误建仓库重命名为 `Chimven.github.io`（Settings→General→Repository name→Rename），本地 remote 指向不变。
+- m05868 用户截图：`git push -u origin main` 成功（20 objects、2.05 MiB、`* [new branch] main -> main`、`branch 'main' set up to track 'origin/main'`），GCM 浏览器授权完成。仓库现含全部代码。
+- 剩余仅网页操作：Settings→Pages→Source 选 Deploy from a branch、Branch main、文件夹 /(root)→Save，1-2 分钟后 https://chimven.github.io/ 上线验收。
+
+## 2026-12-02 13:35 推送失败诊断：仓库名建错（待改名后重推）
+- 现象（用户截图 m05830/m05833）：`git push -u origin main` 报 `remote: Repository not found.` + `fatal: repository 'https://github.com/Chimven/Chimven.github.io.git/' not found`。
+- 根因：建仓时把网址 `https://Chimven.github.io/` 直接粘进了 Repository name，GitHub 把非法字符替换成连字符 → 实际仓库名是 **`https-Chimven.github.io-`**（地址栏可见 github.com/Chimven/https-Chimven.github.io-），本地 remote 指向的 `Chimven/Chimven.github.io` 不存在故 404。GCM 的浏览器授权大概率已通过（remote 报文说明已认证，仅仓库名不符）。
+- 修复方案（无需删库）：仓库 Settings → General → Repository name 改为 `Chimven.github.io` → Rename（旧烂网址自动跳转）→ PowerShell 重跑 `git push -u origin main` → Settings→Pages 开 main/(root)。
+- 已向用户给出逐步操作；等改名+重推结果。
+
+## 2026-12-02 16:30 项目与文章互相链接（本地就绪，待用户推送）
+- 需求（m05894）：把「远程连接dsh」项目（C:/Users/Chimven/Desktop/基础模型/远程连接dsh/，「Dsh Remote」开源项目）与博客文章《远程控制你的 DeepSeek Harness》互相联系起来，一起部署到 GitHub。
+- 方案：两仓库+双向链接。新仓库 `chimven-dsh-remote`（Public，避开通用名占用）Pages 托管 app/index.html → https://chimven.github.io/chimven-dsh-remote/；博客文章相关链接指向它，项目 README 回链博客文章。备选（把 app/index.html 放博客仓库子路径）已说明但未采用——混淆项目边界。
+- blog/posts.json 三处：文章步骤4改「**自己托管手机页面**（默认；也能固定部署到 GitHub Pages，见文末「相关链接」）」；相关链接占位句替换为[在线手机页](https://chimven.github.io/dsh-remote/)与[项目源码](https://github.com/Chimven/dsh-remote)两条+固定地址说明；site.links 增加 Dsh Remote。json.load 校验通过。
+- 项目侧：README.zh-CN.md 顶部挂配套文章回链+在线手机页、部署节改真实 URL；.gitignore 追加 .config-13977/ 与 .workbuddy/；新增 LICENSE（MIT 2026 Chimven）；git init -b main + 单次提交 0b14b45（26 files / 1.3MB，身份 Chimven <2797151759@qq.com>）。
+- 部署前安全核验：app/index.html（784KB）零绝对路径、零外部资源引用（唯一奇型 href=\"$1\"是页面内 md 渲染器的自动链接，非外部依赖）→ 可安全托管在 /dsh-remote/ 子路径；install.mjs 的 --pages 配对流程确认（pagesUrl 进 pairingUrl，手机扫码开 Pages 副本回连隧道），默认值由占位 URL 改为 https://chimven.github.io/dsh-remote/。
+- 改名（17:10，m06103 用户定）：仓库名 dsh-remote → chimven-dsh-remote，6 处 URL 字符串已全部同步（posts.json 2 链接+site.links、README 2 处、install.mjs 默认值），grep 复查无残留、JSON 校验通过。凭据侧确认：GCM 已启用（.gitconfig credential.helperselector.selected=manager），推送直接走即可。
+- 待用户：项目仓已建（chimven-dsh-remote）且 push 已落地一次（远端 49f6f39）；因根目录缺 index.html 已把 app/index.html 原样复制到仓库根（同 blob 905b2b2b），项目提交 amend 为 658c580 → 用户需在项目目录 git push --force-with-lease origin main → 再 Settings→Pages 开 main/(root) → blog 目录 git push --force-with-lease → 强刷验收（Pages 缓存约 10min）。备注：沙箱内 push 不可用（GCM 无法在后台弹登录），推送必须用户在 PowerShell 执行。
+
+## 当前状态
+
+| 项 | 值 |
+|---|---|
+| 位置 | `C:/Users/Chimven/Desktop/基础模型/blog/` |
+| 文件 | index/post/about 三页 + assets（app.js、style.css、3 字体）+ posts.json + avatar.jpg + 本日志 + 需求文档 prompt2611261922.md |
+| 体积 | 约 1.9MB |
+| 文章 | 2 篇 |
+| 构建步骤 | 无 |
+| 外部依赖 | 无 |
+| 许可 | MIT |
+
+## 联系方式
+
+M.Chinven@outlook.com

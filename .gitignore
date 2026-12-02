@@ -1,0 +1,23 @@
+# —— 本地调试 / 工具链产物（不进仓库，也不会上 Pages）——
+%SystemDrive%/
+
+Python/
+_sb2/
+_sb3/
+_sb4.html
+_sb_*.html
+_sbtest*.html
+_cdp.py
+_shot_*.png
+_verify_*.png
+_verify_*.png
+_repro_*.png
+_backup_*/
+.workbuddy/
+
+# —— 系统 / 编辑器垃圾 ——
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+node_modules/

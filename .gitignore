@@ -15,6 +15,9 @@ _repro_*.png
 _backup_*/
 .workbuddy/
 
+# —— 单文件垃圾（误建的空文件/临时产物）——
+CON
+
 # —— 系统 / 编辑器垃圾 ——
 .DS_Store
 Thumbs.db

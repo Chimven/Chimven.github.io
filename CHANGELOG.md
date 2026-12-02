@@ -1589,6 +1589,12 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 改名（17:10，m06103 用户定）：仓库名 dsh-remote → chimven-dsh-remote，6 处 URL 字符串已全部同步（posts.json 2 链接+site.links、README 2 处、install.mjs 默认值），grep 复查无残留、JSON 校验通过。凭据侧确认：GCM 已启用（.gitconfig credential.helperselector.selected=manager），推送直接走即可。
 - 待用户：项目仓已建（chimven-dsh-remote）且 push 已落地一次（远端 49f6f39）；因根目录缺 index.html 已把 app/index.html 原样复制到仓库根（同 blob 905b2b2b），项目提交 amend 为 658c580 → 用户需在项目目录 git push --force-with-lease origin main → 再 Settings→Pages 开 main/(root) → blog 目录 git push --force-with-lease → 强刷验收（Pages 缓存约 10min）。备注：沙箱内 push 不可用（GCM 无法在后台弹登录），推送必须用户在 PowerShell 执行。
 
+## 2026-12-02 19:26 项目与文章部署完成（Pages 已上线）
+- 结果：https://chimven.github.io/chimven-dsh-remote/ 200（802672B，title「DeepSeek Harness · Remote」，与本地 app/index.html 字节一致）；/index.html、/app/index.html、/docs/ARCHITECTURE.md、/LICENSE 均 200。远端项目 main=658c580；远端博客 main=本地=0635bf6（posts.json 在线版已含两条新链接 + site.links 的 Dsh Remote，post.html?slug=dsh-remote-control 运行时从 posts.json 渲染，链接随之生效；博客 Pages 对 posts.json 约 10min 缓存，需强刷）。
+- 404 判定心法（已证实）：Pages 未开时 /<repo>/ 会落到 chimven.github.io 用户站的 custom 404（米白底+橙色 404+返回首页），与文件无关；用「对照探测」判定——不存在的仓库 URL 与真实 /README.md 返回完全相同的 3565 字节 GitHub 通用 404（title「404 · 页面走丢了」）即整个站点未被托管。
+- 已上线后的两个小现象：①/README.md 单独 404 = Jekyll 默认排除 README.md（源码走 GitHub 仓库页看，不影响 install/配对流程）；②沙箱 curl/web_fetch 间歇性 000（网络抖动），重试即恢复。
+- 闭环剩余（用户侧）：浏览器 Ctrl+F5 打开手机页实测扫码配对（需本机 bridge 插件在跑，即 ~/.dsh/remote-bridge/pair.json 的 publicUrl）。
+
 ## 当前状态
 
 | 项 | 值 |

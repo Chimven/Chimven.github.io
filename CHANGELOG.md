@@ -1600,6 +1600,13 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
   「> 固定部署的在线手机页：[chimven.github.io/chshimven…](https://chimven.github.io/chimven-dsh-remote/)，手机打开就能用；默认安装时由插件在本机托管，见下文「这是什么」。」后接空行与原开头段。
 - 语法与原文章内既有的「> 注意：…」引用块一致，渲染器 assets/app.js:53 已支持，无新语法风险；JSON 校验通过（posts:2 / links:3）。
 
+## 2026-12-02 19:40 清理仓库与工作目录残留（m06673）
+- 用户要求「清理一下残留」。已删除并提交（commit 见 git log）：
+  - 仓库内 tracked 残留：`_cl.sh`（一键 amend 提交脚本，早已不用）、`prompt2611261922.md`（早期会话的 prompt 转储，曾被误提交、且对外公开发布在 Pages 上，无站点价值）。
+  - 工作目录忽略项（合计约 870MB，git 从未跟踪）：`Python/`（167M 暂存的解释器副本）、`_sb3/`（690M 历史 CDP 验证的 Chromium profile + 截图 + 探针脚本）、`_sb2/`、`_sb4.html`、`_sb_v1..v10.html`、`_sbtest*.html`、`_cdp.py`、`_shot_*.png`、`_verify_*.png`、`_repro_stale.png`、`_backup_2026-11-30_preArticleRefactor/`、`_backup_2026-12-01_dockDateTight_aboutRefresh/`、`%SystemDrive%/`（MSYS 误建目录）。
+- 卡点与解法：`_sb3` 初删报 Device or resource busy —— 是早期遗留的 30 个 headless Chrome 进程（user-data-dir 在 blog/_sb3，端口 9248/9249…）持锁；按进程命令行过滤只杀这些验证实例（不碰用户日常 Chrome），杀完即删净。
+- 清理后：blog 目录 5.5M（其中 .git 3.2M）；.workbuddy/memory（灵枢记忆）特意保留；本地预览服务仍 200；工作树 clean，领先 origin 3 个提交（89a0a1c + c61bfce + 本清理提交），用户一次 `git push` 即可。
+
 ## 当前状态
 
 | 项 | 值 |

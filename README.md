@@ -13,12 +13,8 @@ blog/
 ├── about.html          关于页
 ├── posts.json          ← 所有内容都在这里
 └── assets/
-    ├── style.css       样式（液态玻璃）
-    ├── app.js          渲染逻辑 + 轻量 Markdown
-    └── fonts/
-        ├── anthropic-sans.woff2      Claude 官方无衬线（拉丁）
-        ├── anthropic-serif.woff2     Claude 官方衬线（拉丁）
-        └── noto-serif-sc.woff2       思源宋体常用字（4449 字，中文标题用）
+    ├── style.css       样式（液态玻璃；字体已全部 base64 内嵌，零外部字体请求）
+    └── app.js          渲染逻辑 + 轻量 Markdown
 ```
 
 ---

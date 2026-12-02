@@ -1612,8 +1612,8 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 | 项 | 值 |
 |---|---|
 | 位置 | `C:/Users/Chimven/Desktop/基础模型/blog/` |
-| 文件 | index/post/about 三页 + assets（app.js、style.css、3 字体）+ posts.json + avatar.jpg + 本日志 + 需求文档 prompt2611261922.md |
-| 体积 | 约 1.9MB |
+| 文件 | index/post/about/404 四页 + assets（app.js、style.css——字体 base64 全内嵌）+ posts.json + avatar.jpg + 本日志 |
+| 体积 | 约 2.5MB（style.css 2.4MB，含两个 base64 字体） |
 | 文章 | 2 篇 |
 | 构建步骤 | 无 |
 | 外部依赖 | 无 |
@@ -1624,3 +1624,4 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 M.Chinven@outlook.com
 - 2026-12-02 20:24 文章开头链接措辞调整：按反馈去掉「手机」字样（电脑也能打开），句尾只保留「见下文」。
 - 2026-12-02 20:29 开头段语病修正：「很能折腾的 Agent 运行时」搭配不当改「玩法很多」；补「运行」；「让手机浏览器远程控制你电脑上的 dsh」改「让你在浏览器里远程控制电脑上的 dsh」（电脑也能开）；破折号句补主语「链路」。
+- 2026-12-02 20:45 字体全部 base64 内嵌进 style.css：Anthropic Serif + Noto Serif SC 两个 data URI 直接写在 @font-face，删 assets/fonts/ 三个 woff2 与三页的字体 preload（否则 preload 会把文件再下一遍），顺手移除无人引用的 Anthropic Sans @font-face（--sans 本来就等于 --serif）；三页 ?v 升 20261202e 强刷缓存。动机：外链字体遇缓存/CDN 抖动会「时好时坏」，内嵌后与 favicon 一样完全自包含。

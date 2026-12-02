@@ -1,1 +1,0 @@
-cd "/c/Users/Chimven/Desktop/基础模型/blog" && git add -A && git commit -q --amend --no-edit && echo "blog: $(git log --format='%h' -1)"

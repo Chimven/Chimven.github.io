@@ -113,8 +113,10 @@ async function loadData() {
 }
 
 /* ---------- 偏好 ---------- */
-const THEME_KEY = 'blog-theme', SIZE_KEY = 'blog-size', MOTION_KEY = 'blog-motion'
+const THEME_KEY = 'blog-theme', SIZE_KEY = 'blog-size', MOTION_KEY = 'blog-motion', WIDTH_KEY = 'blog-width'
 const SIZES = { s: 0.93, m: 1, l: 1.1 }
+// 文章页正文宽度（仅电脑端可调）：窄/默认/宽 —— 默认不写内联，交给 CSS 响应式值
+const WIDTHS = { n: 'min(600px, 100%)', w: 'min(880px, 100%)' }
 
 function applyTheme(v) {
   if (v === 'auto') delete document.documentElement.dataset.theme
@@ -129,10 +131,19 @@ function applyMotion(on) {
   document.body.classList.toggle('motion-off', !on)
   try { localStorage.setItem(MOTION_KEY, on ? '1' : '0') } catch (e) {}
 }
+function applyWidth(v) {
+  if (!WIDTHS[v]) v = 'd'
+  // 只作用于文章页：改 :root 的 --measure 会连带首页封面/关于页布局，故非文章页不落样式
+  if (document.body.dataset.page === 'post') {
+    if (v === 'd') document.documentElement.style.removeProperty('--measure')
+    else document.documentElement.style.setProperty('--measure', WIDTHS[v])
+  }
+  try { localStorage.setItem(WIDTH_KEY, v) } catch (e) {}
+}
 function initPrefs() {
-  let s = 'm', on = true
-  try { s = localStorage.getItem(SIZE_KEY) || 'm'; on = localStorage.getItem(MOTION_KEY) !== '0' } catch (e) {}
-  applySize(s); applyMotion(on)
+  let s = 'm', on = true, w = 'd'
+  try { s = localStorage.getItem(SIZE_KEY) || 'm'; on = localStorage.getItem(MOTION_KEY) !== '0'; w = localStorage.getItem(WIDTH_KEY) || 'd' } catch (e) {}
+  applySize(s); applyMotion(on); applyWidth(w)
 }
 
 /* ---------- 悬浮按钮 + 抽屉 + 设置面板骨架 ---------- */
@@ -218,8 +229,17 @@ function buildChrome() {
           <div class="pill-group" id="pillSize">
             <span class="pill-thumb" aria-hidden="true"></span>
             <button class="pill" data-v="s">小</button>
-            <button class="pill" data-v="m">标准</button>
+            <button class="pill" data-v="m">默认</button>
             <button class="pill" data-v="l">大</button>
+          </div>
+        </div>
+        <div class="setting-row desktop-only">
+          <span>正文宽度<span class="row-note">仅电脑端</span></span>
+          <div class="pill-group" id="pillWidth">
+            <span class="pill-thumb" aria-hidden="true"></span>
+            <button class="pill" data-v="n">窄</button>
+            <button class="pill" data-v="d">默认</button>
+            <button class="pill" data-v="w">宽</button>
           </div>
         </div>
         <div class="setting-row">
@@ -375,6 +395,9 @@ function initSettings() {
   $$('#pillSize .pill').forEach((b) => b.addEventListener('click', () => {
     applySize(b.dataset.v); syncSettingsUI()
   }))
+  $$('#pillWidth .pill').forEach((b) => b.addEventListener('click', () => {
+    applyWidth(b.dataset.v); syncSettingsUI()
+  }))
   const sw = $('#switchMotion')
   sw?.addEventListener('click', () => {
     let on = true
@@ -385,8 +408,8 @@ function initSettings() {
   // 视口变化时重新定位滑块（按钮宽度可能改变）
   addEventListener('resize', () => {
     const theme = document.documentElement.dataset.theme || 'auto'
-    let sz = 'm'; try { sz = localStorage.getItem(SIZE_KEY) || 'm' } catch (e) {}
-    moveThumb('pillTheme', theme); moveThumb('pillSize', sz)
+    let sz = 'm', wd = 'd'; try { sz = localStorage.getItem(SIZE_KEY) || 'm'; wd = localStorage.getItem(WIDTH_KEY) || 'd' } catch (e) {}
+    moveThumb('pillTheme', theme); moveThumb('pillSize', sz); moveThumb('pillWidth', wd)
   })
 }
 
@@ -405,12 +428,13 @@ function moveThumb(groupId, value) {
 function syncSettingsUI() {
   const st = document.documentElement.dataset.theme || 'auto'
   $$('#pillTheme .pill').forEach((b) => b.classList.toggle('on', b.dataset.v === st))
-  let sz = 'm', on = true
-  try { sz = localStorage.getItem(SIZE_KEY) || 'm'; on = localStorage.getItem(MOTION_KEY) !== '0' } catch (e) {}
+  let sz = 'm', on = true, wd = 'd'
+  try { sz = localStorage.getItem(SIZE_KEY) || 'm'; on = localStorage.getItem(MOTION_KEY) !== '0'; wd = localStorage.getItem(WIDTH_KEY) || 'd' } catch (e) {}
   $$('#pillSize .pill').forEach((b) => b.classList.toggle('on', b.dataset.v === sz))
+  $$('#pillWidth .pill').forEach((b) => b.classList.toggle('on', b.dataset.v === wd))
   $('#switchMotion')?.classList.toggle('on', on)
   // 滑块定位需在布局完成后，用 rAF 保证 offsetWidth 可读
-  requestAnimationFrame(() => { moveThumb('pillTheme', st); moveThumb('pillSize', sz) })
+  requestAnimationFrame(() => { moveThumb('pillTheme', st); moveThumb('pillSize', sz); moveThumb('pillWidth', wd) })
 }
 
 /* ---------- 渲染：首页列表 ---------- */

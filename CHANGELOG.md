@@ -1607,7 +1607,65 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 卡点与解法：`_sb3` 初删报 Device or resource busy —— 是早期遗留的 30 个 headless Chrome 进程（user-data-dir 在 blog/_sb3，端口 9248/9249…）持锁；按进程命令行过滤只杀这些验证实例（不碰用户日常 Chrome），杀完即删净。
 - 清理后：blog 目录 5.5M（其中 .git 3.2M）；.workbuddy/memory（灵枢记忆）特意保留；本地预览服务仍 200；工作树 clean，领先 origin 3 个提交（89a0a1c + c61bfce + 本清理提交），用户一次 `git push` 即可。
 
+## 2026-12-03 12:46 设置面板新增「正文宽度」（仅电脑端可调，m08997）
+
+### 需求
+用户 m08997：「在博客里面的设置加入一个电脑页面才能改动的文章页正文宽度选项：窄、默认、宽。」
+
+### 实现
+- assets/app.js:116 新增 WIDTH_KEY = blog-width（localStorage 键）；WIDTHS = { n: min(600px, 100%), w: min(880px, 100%) }，d（默认）不写内联、回落 CSS 响应式值。
+- assets/app.js:134 applyWidth(v)：只对 body[data-page="post"] 生效——写 :root 内联 --measure 会连带首页封面与关于页布局，故非文章页不落样式（首页封面共享标题位移依赖 .wrap 几何，动不得；app.js boot() 在 assets/app.js:844 已读过 dataset.page）。
+- assets/app.js:143 initPrefs() 读 WIDTH_KEY 并 applyWidth；assets/app.js:236-243 设置面板在「正文字号」与「界面动效」之间插入 setting-row（label「正文宽度」+ .row-note 小注「仅电脑端」+ #pillWidth 三枚 pill：窄/默认/宽），复用 pill-thumb 滑块机制；assets/app.js:398 点击 → applyWidth + syncSettingsUI；assets/app.js:411 resize 时补 moveThumb(pillWidth, wd)；assets/app.js:432 syncSettingsUI() 同步 .on 与滑块位置。
+- assets/style.css:781 .row-note 小注样式；assets/style.css:783-785 媒体查询 @media (max-width:767px){.setting-row.desktop-only{display:none}}（手机上整行不出现）；assets/style.css:801 body[data-page="post"] .wrap{transition:max-width .35s cubic-bezier(.32,.72,0,1)}（切换平滑，只作用于文章页）。
+- post.html 头部早应用脚本（theme / Firefox 检测脚本之后）：读 localStorage 的 blog-width，n / w 直接写 document.documentElement 内联 --measure——在样式前应用，避免 app.js 加载前先渲染一帧默认宽度再跳。写 :root 内联可压过 CSS 的 @media (min-width:1024px){:root{--measure:820px}}（内联优先级高于任何选择器）。
+- 三页 style.css?v=20261202e 与 app.js?v=20261202e 统一升为 ?v=20261203a 强刷缓存（CSS 与 JS 本轮都动过）。
+
+### 结果（headless Chrome + 本地 8000 端口实测）
+- 1418x746：默认 max-width=min(820px,100%)（=CSS 响应式值）、窄=min(600px,100%)、宽=min(880px,100%)、回默认=重新落到 820 且 :root 内联 --measure 清空；点 pill → localStorage 写入 n + .on 迁移 + thumb translateX(111px)；全程 0 JS 报错。
+- 390x844（headless 实得 512x690）该行 display:none，767px 媒体查询生效；手机上不出现该设置。
+- 1440x900 截图对比三档：正文列 600 / 820 / 880 差异明显；设置面板中「正文宽度 仅电脑端」三枚 pill 渲染与选中态正常。
+
+### 备注
+- 双 min() 嵌套（WIDTHS 内层 min(...,100%) 与 12-02 的 body[data-page="post"] .wrap{max-width:min(var(--measure),100%)} 外层）无害：计算值为 min(min(880px,100%),100%)，浏览器正确求值。
+- 虚拟时间（--virtual-time-budget）下 CSS 过渡时钟不推进，读取会停在 0 系数；测试时先 wrap.style.transition=none 再读确定值，过渡本身已在另一轮抓到 calc(旧值 + 0*新值) 的插值证据（真实浏览器会正常动画）。
+
+## 2026-12-03 16:5x 关于页并入 README.md（m09273）
+
+用户 m09273：「帮我将关于页另存为一份Readme的md文件，这样看源码的时候就有说明了」——目标是看仓库源码时就能读到站点说明。
+
+### 实现
+
+- README.md 原本就是「站点技术说明」（目录树 / 只改 posts.json / 加文章 JSON 示例 / Markdown 支持清单 / 本地预览 / 部署 / 交互 / 设计 / 性能 / MIT）。本轮保留其技术文档主体，把**关于页正文全部七节**逐字并入：结构为「站点标题+定位导语 → ## 关于（关于页正文）→ ## 本地预览 → ## 部署 → ## 仓库信息 → ## 维护备忘」。
+- 关于页正文逐字取自 `posts.json` 的 `site.about`（1484 字符，七节：目录结构/内容与数据/渲染/视觉/交互/已知问题/部署），未改写一个字，并在标题下注明数据源与「关于页右上角按钮可看到同样渲染」。
+- 关于页正文写于较早版本，README 另起「## 维护备忘（README 补充，非关于页内容）」一节，把五处与代码现状对齐：
+  1. 文章字段当前是 slug/title/date/tag/content + 可选 pinned:true；列表只用 tag（assets/app.js:276）、置顶排序在 assets/app.js:109、图钉在 assets/app.js:451；早期 posts 残留的 tags 数组与 excerpt 已不再被使用。
+  2. 目录树里的 assets/fonts/ 已删：字体改为 base64 data URI 从 assets/style.css:19 的 @font-face 读入。
+  3. 顶部导航白条已删，改悬浮按钮组（assets/app.js 的 buildChrome()）。
+  4. 设置面板现有主题/正文字号/**正文宽度**（仅电脑端，只作用文章页，localStorage 键 blog-width，逻辑在 assets/app.js:116 WIDTH_KEY/WIDTHS/applyWidth）/**界面动效**四组。
+  5. 「已知问题」一节已是广告拦截器版本（AdGuard 分享胶囊域名按域名裁掉；edge://extensions 暂停扩展或 InPrivate 可恢复）。
+
+### 结果
+
+- README.md 由 138 行扩为 102 行结构（约 3085 字符），git 工作树由 6 个 M 变 7 个 M（新增 README.md），等用户跑桌面「提交博客.bat」。
+- 只动 README.md 一个文件：未碰 about.html / posts.json（关于页线上内容原样保留，与「另存为」语义一致），未动任何 ?v= 版本号，站点渲染零影响。
+
+### 踩坑
+
+- 对 assets/style.css grep `data:font` 会命中整行 2.3MB base64 直接炸输出（spill 到临时文件）——查大 CSS 前先确认模式会不会命中 base64 行。
+- 从 posts.json 取 about 全文的稳妥做法：`JSON.parse(fs.readFileSync(...)).site.about`，勿手抄。
+
+## 2026-12-03 12:53 正文字号「标准」改名「默认」（m09205）
+
+用户 m09205：「正文字号的标准也换成默认」——与新设的「正文宽度」行用词保持一致（两行的中间档都叫「默认」）。
+
+- assets/app.js:232 buildChrome() 面板内 `<button class="pill" data-v="m">标准</button>` → 「默认」；data-v 仍是 m，applySize/initPrefs 逻辑零改动，存量偏好（blog-size=m）不受影响。
+- 本轮只动 app.js：三页 `app.js?v=20261203a` → `?v=20261203b`；style.css 未动、保持 20261203a 缓存不重新下载（2.4MB base64 字体文件，能不重新拉就不拉）。
+- headless 实测 1440x900：设置面板四行文本为「主题 浅色 深色 系统 / 正文字号 小 默认 大 / 正文宽度 仅电脑端 窄 默认 宽 / 界面动效」，全文已无「标准」字样；截图确认 pill 选中态正常。
+
 ## 当前状态
+- 16:5x — 关于页另存为 README.md（m09273）：「帮我将关于页另存为一份Readme的md文件，这样看源码的时候就有说明了」。README.md 原为技术说明文档，现保留其主体并把关于页七节正文（posts.json 的 site.about，1484 字符）逐字并入「## 关于」一节；另加「## 维护备忘」一节校订五处与代码现状的出入（文章字段 tag/pinned、字体已 base64 内嵌进 style.css:19、顶部白条改悬浮按钮组、设置面板新增正文宽度+界面动效、已知问题已是广告拦截器版本）。只改 README.md，未动 about.html / posts.json / ?v 版本号；工作树 6→7 个 M。
+- 12:53 — 正文字号档位文案「标准」→「默认」（m09205）：与新「正文宽度」行用词统一（两行中间档都叫「默认」）；只改标签不动 data-v，存量偏好无感；app.js?v 升 20261203b（style.css 不动，保持缓存）。
+- 12:46 — 设置面板新增「正文宽度」（仅电脑端可调，m08997）：窄 600 / 默认（CSS 响应式 720/760/820）/ 宽 880，localStorage blog-width 持久化；只作用于文章页（applyWidth 判 dataset.page 为 post），≤767px 整行隐藏；post.html 头部早应用防首帧闪跳；三页 ?v 升 20261203a。
 - 10:5x — 关于页悬浮链接卡片收敛为两条（posts.json 的 site.links，改数据不动渲染层，未动 ?v= 版本号）：用户 m08247 要求「只要 GitHub 和我邮箱链接就够了」，删除中间的「Dsh Remote」（https://github.com/Chimven/chimven-dsh-remote）一条，保留 GitHub 与 M.Chinven@outlook.com（mailto）。本地 headless 实测 .link-btn 计数 2（1440 与 390 两端一致），OCR 确认卡片仅渲染 GitHub 与邮箱两枚。
 - 00:30 — 关于页「已知问题」改写（posts.json 的 site.about，改数据不动渲染层，未动 ?v= 版本号）：经用户实机排查确认，分享胶囊左半不显示的真凶是**广告拦截扩展**（本例为 AdGuard AdBlocker，其 content blocker 会把匹配页面的元素裁掉/隐藏），不是此前推断的硬件加速合成问题。本地预览正常、发到线上域名后不显示，正是因为过滤规则按域名生效——这一条也写进了说明，正好对应用户的观察。处置办法改为：edge://extensions 里对该站点「暂停 / 关闭」这类扩展后刷新，或直接用 InPrivate 窗口（默认不加载扩展）打开。原「关掉硬件加速」的说法已删除（该机 hardware_acceleration_mode.enabled 本就为 False，此路对它不成立）。
 - 23:36 — 关于页新增「已知问题」一节：说明分享胶囊在个别桌面浏览器不显示是 backdrop-filter 液态玻璃在硬件加速下的合成问题，给出 edge://settings/system（Chrome 为 chrome://settings/system）关闭「使用图形加速 / 硬件加速」后重启的处置办法；内容写在 posts.json 的 site.about，改数据不动渲染层。

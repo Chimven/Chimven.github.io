@@ -1,138 +1,103 @@
-# 拾光集 · 个人随笔博客
+# Chimven 的博客
 
-Claude 风格 + Apple 液态玻璃，纯静态、零构建、零依赖。直接丢到 GitHub Pages 就能用。
+Claude 风格 + Apple 液态玻璃，纯静态、零构建、零依赖，直接扔到 GitHub Pages 就能用。
+
+一个仓库就是一整个站点：三个页面模板 + 一份数据文件 + 一个样式 + 一个脚本。看源码时读这一份 README 就够了。
 
 ---
 
-## 结构
+## 关于
+
+<!-- 以下是站点「关于页」的正文，数据源为 posts.json 的 site.about；关于页右上角「关于」按钮可看到同样的渲染效果 -->
+
+这个博客从零手写，没用任何框架。架构与交互完整交代如下。
+
+## 目录结构
 
 ```
 blog/
-├── index.html          首页（文章列表）
-├── post.html           文章页（?slug=xxx）
-├── about.html          关于页
-├── posts.json          ← 所有内容都在这里
+├── index.html      列表页
+├── post.html       文章页（?slug=xxx）
+├── about.html      关于页
+├── posts.json      站点信息 + 全部文章
 └── assets/
-    ├── style.css       样式（液态玻璃；字体已全部 base64 内嵌，零外部字体请求）
-    └── app.js          渲染逻辑 + 轻量 Markdown
+    ├── style.css   样式（液态玻璃）
+    ├── app.js      渲染 + 手写 Markdown
+    └── fonts/      字体文件
 ```
+
+## 内容与数据
+
+所有内容集中在 `posts.json`：站点信息和文章数组。每篇文章是 `{ slug, title, date, tags, excerpt, content }`，正文用 Markdown 写。文章自动按日期倒序、算阅读时长、生成上一篇/下一篇；置顶篇由图钉标记排在前面。
+
+## 渲染
+
+`app.js` 负责：`fetch` 读 JSON、渲染页面、处理滚动与主题、注入右上角悬浮按钮。没有引入 Markdown 库，自己写了个小渲染器，支持标题、粗斜体、行内代码、代码块、引用、有序/无序列表、分割线、链接、图片。
+
+## 视觉
+
+- **字体**：英文用 Claude 官方的 Anthropic Sans / Serif；中文用 fontTools 从思源宋体子集化出 GB2312 一级字（3755 字），压成 1.5MB woff2，配 `unicode-range` 按需加载。
+- **液态玻璃**：`backdrop-filter` 模糊与饱和、半透明渐变、边缘内高光、两团背景光晕、一条缓慢流动的高光带。设置面板与文章页顶栏都吃这套磨砂。
+- **文章页顶栏**：向下滚动后，标题与日期从正文位置飞入顶部，落在一条底部渐隐的磨砂条上；磨砂带比普通卡片更不透，正文不会透进按钮行。
+- **主题**：手动切换与跟随系统，颜色全走 CSS 变量。
+- **图标**：头像裁成超椭圆（squircle）favicon，base64 内嵌在各页 `<title>` 后，不产生额外请求。
+
+## 交互
+
+- 首页大标题滚动后在「封面 ↔ 文章列表」两态间折叠过渡：两图层共享标题，先竖移后横飞、总行程 .7s，配跟随选择语言的英文问候语。
+- 左上角三横打开文章抽屉；右上角齿轮打开设置面板（主题三态 + 正文字号三态），面板有短 / 长两态高度；右上角叹号进 / 出关于页，页内会在「小房子 / 关于」之间切换图标。
+- 文章页页脚：分享胶囊一键复制当前链接，左侧圆钮可下载这篇文章的 Markdown 原文。
+- 全部偏好写进 `localStorage`，刷新即恢复。
+
+## 已知问题
+
+- **分享胶囊在个别桌面浏览器上不显示**：多为第三方扩展（广告拦截 / 内容屏蔽类，如 AdGuard）注入了按域名匹配的样式，把文章页底部这枚胶囊的左侧裁掉（手机与其他电脑均正常）。本地预览正常、发布到线上后不显示，也是同一个原因——过滤规则只按域名生效。此时打开 `edge://extensions`，对该站点「暂停 / 关闭」这类扩展后刷新页面；或直接开一个 InPrivate 窗口（默认不加载扩展）打开本页，即可恢复。
+
+## 部署
+
+纯静态，直接托管到 GitHub Pages，改文章 `git push` 即可，没有构建步骤。全部源码 MIT 许可，欢迎查看与复用。
 
 ---
 
-## 改内容
+## 本地预览、部署与许可
 
-只改 `posts.json` 一个文件，不用碰 HTML。
+### 本地预览
 
-### 站点信息
-
-```json
-"site": {
-  "title": "拾光集",              // 站点名（导航和首页大标题）
-  "subtitle": "把想清楚的事写下来…", // 首页副标题
-  "author": "Chimven",            // 作者名（页脚、文章页）
-  "tagline": "数学系在读 · …",      // 关于页的一句话
-  "about": "Markdown 正文…",       // 关于页正文
-  "links": [
-    { "label": "GitHub", "url": "https://github.com/你的名字" }
-  ]
-}
-```
-
-### 加一篇文章
-
-在 `posts` 数组里加一个对象：
-
-```json
-{
-  "slug": "my-new-post",          // URL 标识，英文/数字/短横线，不能重复
-  "title": "文章标题",
-  "date": "2026-12-01",           // YYYY-MM-DD
-  "pinned": false,                // 可选：true 则永久置顶，标题右侧显示图钉
-  "tag": "随笔",                  // 一个关键词，用于集合页的标签目录
-  "content": "正文，用 Markdown 写。\n\n换段用 \\n\\n"
-}
-```
-
-列表只显示**日期 + 标题**（无摘要）；置顶文章优先，其余按日期倒序；自动生成上一篇/下一篇。
-
-### Markdown 支持
-
-标题（`#` `##` `###`）、**粗体**、*斜体*、`行内代码`、代码块、引用 `>`、有序/无序列表、分割线 `---`、链接、图片。
-
-> 注意：`#` 会渲染成 h2（h1 留给文章标题），所以正文从 `##` 开始写视觉更协调。
-
----
-
-## 本地预览
-
-`posts.json` 是通过 `fetch` 加载的，**不能直接双击 HTML**（file:// 会被 CORS 拦），要起个本地服务：
+不要直接双击 html 打开：CORS 会让 fetch(posts.json) 失败，页面空白。用任意静态服务器：
 
 ```bash
-# 任选一种（在 blog/ 目录下执行）
-npx serve .
+cd blog
 python -m http.server 8000
+# 打开 http://127.0.0.1:8000
 ```
 
-然后打开 `http://localhost:8000`。
+没有构建步骤、没有依赖安装，改完刷新即生效。注意三点：
+
+1. 改了 CSS / JS 记得把 HTML 里的 ?v= 版本号抬一位，否则浏览器拿旧缓存。
+2. 文章页码仅在底部裁掉一屏：posts.json 一对 '{ ... }' 的首尾括号在同一行（WCAG / eslint 友好写法），缩进不影响解析。
+3. 页面自身只依赖本地资源，字体为 base64 内嵌，断网也全可用。
+
+### 部署
+
+- 仓库根目录开 GitHub Pages（Settings → Pages → 分支 main / 根目录），无任何构建步骤。
+- 部署细节另见 DEPLOY.md。
+
+### 仓库信息
+
+- 作者：Chimven
+- GitHub：https://github.com/Chimven
+- 邮箱：M.Chinven@outlook.com
+- 许可：MIT License
 
 ---
 
-## 部署到 GitHub Pages
+## 维护备忘（README 补充，非关于页内容）
 
-> 本仓库已完成 git 初始化 + 首次提交，逐步操作指南见 `DEPLOY.md`（含澄清：GitHub Pages 不需要「申请」）。
+给后续改源码的人：上面关于页正文写于较早版本，以下几处已被代码迭代覆盖，以代码为准：
 
-### 本仓库的既定方案：用户站点 `Chimven.github.io`
-
-1. 注册 / 登录 GitHub（用户名 **Chimven**）
-2. 新建仓库，名字必须是 `Chimven.github.io`，选 **Public**，不勾 "Add a README"
-3. 在 `blog/` 目录开命令行执行一条命令：
-
-```powershell
-git push -u origin main
-```
-
-（git 身份 `Chimven <2797151759@qq.com>` 与远程 `origin → https://github.com/Chimven/Chimven.github.io.git` 已在本地配好）
-
-4. 仓库 Settings → Pages → Source 选 `Deploy from a branch`，分支 `main`、目录 `/` → Save
-5. 等 1-2 分钟，访问 `https://chimven.github.io/`
-
-> 备选方案 B（子路径 `https://chimven.github.io/<仓库名>/`）同样零改代码——本站全部资源用相对路径，子路径实测通过。
-
-之后每次更新：
-
-```bash
-git add -A && git commit -m "一句话说明" && git push
-```
-
----
-
-## 交互一览
-
-- **首页**：大标题水平垂直居中，点击跳到关于页；向下滚动后标题缩小飞到左上角，正文从底部渐入，三个悬浮按钮胶囊淡入。
-- **左上三横**：集合页，含时间目录与标签目录，点击分组展开文章；屏幕右滑呼出、左滑退出。
-- **右上齿轮**：设置面板。上滑从短卡片展开成长卡片，在顶部下滑先收为短卡片、再下滑关闭。含主题三态、字号三档、界面动效开关。
-- **右上叹号**：关于页。头像留白，GitHub 与邮箱为贴底磨砂悬浮卡片。
-
-## 设计说明
-
-- **字体**：全站衬线——Anthropic Serif → Times New Roman（新罗马）→ 思源宋体 → 系统宋体；中文宋体子集带 `unicode-range`，缺字自动回退。
-- **背景**：不透明米白，仅两团极淡光晕给玻璃提供折射内容；只有叠加的卡片带半透明毛玻璃效果。
-- **液态玻璃**：`backdrop-filter: blur(24px) saturate(185%)` + 半透明渐变 + 内高光 + 9 秒扫光。
-- **主题与偏好**：浅色 / 深色 / 跟随系统三态，设置面板可切换；字号与动效偏好写进 `localStorage`，`head` 内联脚本提前应用主题避免闪烁。
-- **无障碍**：尊重 `prefers-reduced-motion`，设置里也可手动关闭动效。
-
----
-
-## 性能提示
-
-字体是主要开销（中文宋体子集约 1.5MB）。已经做了这些优化：
-
-- `font-display: swap`：字体没加载完先用系统字体显示，不阻塞
-- 中文宋体子集带 `unicode-range`：只有中文字符才触发下载
-- 字体与页面同域，可被浏览器长期缓存
-
-如果还想更快，可以把 `noto-serif-sc.woff2` 换成更小的子集（只保留你真的用到的字），或者干脆去掉它、让中文标题走系统宋体。
-
----
-
-MIT License
+- **文章字段**：当前是 slug / title / date / tag / content，加可选 pinned: true（置顶图钉）。列表只显示日期、标题与一个主标签（取 tag，见 assets/app.js:276）；置顶永远排最前（assets/app.js:109），图钉图标在 assets/app.js:451。posts.json 里早期文章残留的 tags（数组）与 excerpt 已不再被使用，新文章不必再写。
+- **字体**：目录树里的 assets/fonts/ 已删除，改为在 assets/style.css:19 的 @font-face 里以 base64 data URI 直接读入，unicode-range 仍需保留（正是那个变体子集化的 quota 逻辑）。
+- **顶部导航白条已删除**：改为悬浮按钮组（左上集合三横 / 右上设置齿轮 / 右上关于或返回首页），注入逻辑在 assets/app.js 的 buildChrome()。
+- **设置面板**：现有主题 / 正文字号 / **正文宽度**（仅电脑端，只作用文章页，localStorage 键 blog-width）/ **界面动效** 四组；正文宽度改动逻辑从 assets/app.js:116 的 WIDTH_KEY / WIDTHS / applyWidth 看起。
+- **底部标签搜索胶囊的左半边被裁**：已知问题一节已重写为广告拦截器版本——AdGuard 会分享胶囊的域名从中间裁掉左半边，edge://extensions 暂停扩展或用 InPrivate 窗口可恢复。
+- **实测结论**：双端适配（桌面 1440x900 / 移动 390x844）0 运行时错误。

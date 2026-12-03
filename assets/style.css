@@ -778,6 +778,12 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   padding: 15px 0; border-top: 1px solid var(--line-soft);
 }
 .setting-row > span { font-size: 14px; color: var(--text); }
+/* 设置项旁的小注（如「仅电脑端」） */
+.row-note { margin-left: 8px; font-size: 11.5px; color: var(--text-mute); white-space: nowrap; }
+/* 正文宽度只在电脑端可调：窄视口隐藏该行（手机上不出现） */
+@media (max-width: 767px) { .setting-row.desktop-only { display: none; } }
+/* 文章页正文宽度切换时平滑过渡（切换只改 --measure → .wrap max-width） */
+body[data-page="post"] .wrap { transition: max-width .35s cubic-bezier(.32,.72,0,1); }
 /* 方片按钮：小倒圆角；选中态由独立滑块平移呈现 */
 .pill-group {
   position: relative;

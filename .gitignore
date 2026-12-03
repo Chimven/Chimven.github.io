@@ -17,6 +17,9 @@ _backup_*/
 # —— 单文件垃圾（误建的空文件/临时产物）——
 CON
 
+# —— 后台任务残留 ——
+nohup.out
+
 # —— 系统 / 编辑器垃圾 ——
 .DS_Store
 Thumbs.db

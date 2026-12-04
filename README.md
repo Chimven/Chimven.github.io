@@ -95,7 +95,7 @@ python -m http.server 8000
 
 给后续改源码的人：上面关于页正文写于较早版本，以下几处已被代码迭代覆盖，以代码为准：
 
-- **文章字段**：当前是 slug / title / date / tag / content，加可选 pinned: true（置顶图钉）。列表只显示日期、标题与一个主标签（取 tag，见 assets/app.js:276）；置顶永远排最前（assets/app.js:109），图钉图标在 assets/app.js:451。posts.json 里早期文章残留的 tags（数组）与 excerpt 已不再被使用，新文章不必再写。
+- **文章字段**：当前是 slug / title / date / tag / content，加可选 pinned: true（置顶图钉）。列表只显示日期、标题与一个主标签（取 tag，见 assets/app.js:279）；置顶永远排最前（assets/app.js:109），图钉图标在 assets/app.js:454。posts.json 里早期文章残留的 tags（数组）与 excerpt 已不再被使用，新文章不必再写。
 - **字体**：目录树里的 assets/fonts/ 已删除，改为在 assets/style.css:19 的 @font-face 里以 base64 data URI 直接读入，unicode-range 仍需保留（正是那个变体子集化的 quota 逻辑）。
 - **顶部导航白条已删除**：改为悬浮按钮组（左上集合三横 / 右上设置齿轮 / 右上关于或返回首页），注入逻辑在 assets/app.js 的 buildChrome()。
 - **设置面板**：现有主题 / 正文字号 / **正文宽度**（仅电脑端，只作用文章页，localStorage 键 blog-width）/ **界面动效** 四组；正文宽度改动逻辑从 assets/app.js:116 的 WIDTH_KEY / WIDTHS / applyWidth 看起。

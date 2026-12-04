@@ -117,6 +117,9 @@ const THEME_KEY = 'blog-theme', SIZE_KEY = 'blog-size', MOTION_KEY = 'blog-motio
 const SIZES = { s: 0.93, m: 1, l: 1.1 }
 // 文章页正文宽度（仅电脑端可调）：窄/默认/宽 —— 默认不写内联，交给 CSS 响应式值
 const WIDTHS = { n: 'min(600px, 100%)', w: 'min(880px, 100%)' }
+// resize 拖窗时 120Hz 每秒 120 次事件，每次都读 offset*/rect = 强制同步 layout；
+// rAF 合帧后每帧最多跑一次，视觉无差（同一帧内多次 resize 取最后一次即可）
+function rafThrottle(fn) { let raf = 0; return (...args) => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; fn(...args) }) } }
 
 function applyTheme(v) {
   if (v === 'auto') delete document.documentElement.dataset.theme
@@ -406,11 +409,11 @@ function initSettings() {
   })
 
   // 视口变化时重新定位滑块（按钮宽度可能改变）
-  addEventListener('resize', () => {
+  addEventListener('resize', rafThrottle(() => {
     const theme = document.documentElement.dataset.theme || 'auto'
     let sz = 'm', wd = 'd'; try { sz = localStorage.getItem(SIZE_KEY) || 'm'; wd = localStorage.getItem(WIDTH_KEY) || 'd' } catch (e) {}
     moveThumb('pillTheme', theme); moveThumb('pillSize', sz); moveThumb('pillWidth', wd)
-  })
+  }))
 }
 
 // 滑块平移到选中项：用选中按钮相对 group 的偏移定位
@@ -633,7 +636,7 @@ function initHeroAnimation() {
     document.body.classList.remove('booting')
     document.body.classList.add('booted')
   }))
-  addEventListener('resize', measure)
+  addEventListener('resize', rafThrottle(measure))
   let lock = false
   const inCover = () => document.body.classList.contains('view-cover')
   const overlayOpen = () => document.documentElement.classList.contains('overlay-open')
@@ -835,7 +838,7 @@ function initArticleDock() {
     if (raf) return
     raf = requestAnimationFrame(() => { raf = 0; tick() })
   }, { passive: true })
-  addEventListener('resize', tick)
+  addEventListener('resize', rafThrottle(tick))
   if (document.fonts?.ready) document.fonts.ready.then(tick)
   tick()
 }

@@ -12,6 +12,7 @@ _shot_*.png
 _verify_*.png
 _repro_*.png
 _backup_*/
+tools/fonts/
 .workbuddy/
 
 # —— 单文件垃圾（误建的空文件/临时产物）——

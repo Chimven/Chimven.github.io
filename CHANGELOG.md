@@ -1686,7 +1686,61 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - python zipfile one-liner 里 zip(z.infolist()) 解包报 ValueError not enough values to unpack → 写成 .py 脚本逐行 print 再执行。
 - ops_stat 对 D: 盘工作区外路径返回 undefined（不影响后续直接读取）。
 - CDP 验证环境里 node 找不到 `ws` 模块 → 改走 chrome --headless=new --virtual-time-budget --dump-dom 做渲染断言（之前会话记的 WS 脚本在本机 node 环境不可复用）。
+## 2026-12-04 13:1x　性能优化：扫光改 transform + 玻璃模糊瘦身 + visibility gating（m09605）
+
+### 需求
+「感觉博客性能优化有点差，一卡一卡的，帧率太低了不流畅」——排查站点掉帧原因并优化。
+
+### 诊断
+- 常驻动画里唯一动**布局属性**的：`assets/style.css:221-233` .liquid::before 扫光 9s infinite 动画的是 `left`（-70% → 135%，48% 宽伪元素）。.liquid 落在三处常驻元素上：assets/app.js:173/176/179 的三枚悬浮按钮、assets/app.js:209 的设置面板、assets/app.js:488-489 的上/下篇卡片——每页都同时有 3-5 个元素在无限跑布局动画。
+- 四层 backdrop-filter 半径偏大且多数常驻/随滚动刷新：顶栏 `--bar-filter` blur(30px) saturate(185%) brightness(1.14) 还叠 mask-image（assets/style.css:56/93/118、436-439）；设置面板 blur(12px) saturate(180%)（assets/style.css:741-742）；code-copy blur(10px)（assets/style.css:558）；上/下篇沿用 .liquid 那套高模糊，而它们在正文流里，滚动时 backdrop 逐帧变化。
+- **opacity:0 不销毁 backdrop 渲染面**：.article-bar-bg 隐藏态、封面态的 greeting/main 都只是 opacity:0，backdrop-filter 仍在每帧维护。→ 一律补 visibility gating。
+- .greet-ink 用 filter:drop-shadow 做内联阴影（每帧独立滤镜纹理）+ color-flow 6s infinite 动画 background-position（油漆属性）。
+
+### 实现（13 处，全部在 assets/style.css，视觉 A/B 截图零回归）
+1. sheen 改 transform：`transform: translateX(0) rotate(25deg)` 起、`88%,100%` 到 `translateX(427%) rotate(25deg)`（427% = 需要移动的 205% 容器宽 ÷ 48% 自身宽），并加 `will-change: transform, opacity`。translate 在 rotate 前且 transform-origin 默认 50% 50%，合成结果与原 left 位移完全等价（数学推导 + 像素级 A/B 双验证）。
+2. `--bar-filter` 三处（浅色 1 + 深色 2）blur(30px)→blur(14px)、saturate(185%)→160%、brightness(1.14)→1.12。
+3. .article-bar-bg 隐藏态 `visibility:hidden` + `transition: opacity .5s ease, visibility 0s .5s`，显示态反向 `visibility 0s 0s`——visibility 延迟与各自 opacity 时长对齐，不破坏淡入淡出手感。
+4. sheet-panel backdrop-filter blur(12px) saturate(180%) brightness() → blur(10px) saturate(150%) brightness()。
+5. code-copy blur(10px) saturate(160%) → blur(6px) saturate(140%)（22px 小块，感知不到）。
+6. .greeting / .fab / body[data-page=home] main 全部补 visibility gating（cover/list/snap-back 三态，visibility 0s 延迟对齐各自 opacity 时长）。
+7. .greet-ink `filter: drop-shadow(...)` → `text-shadow: 0 1px 8px rgba(90,85,78,.22)`（内联阴影不进独立滤镜纹理）；.greet-text will-change 去掉 filter 只留 opacity, transform；.greeting::before halo 加 will-change: transform, opacity。
+8. 文件末尾新增 `.pager .liquid` 规则：backdrop-filter blur(8px) saturate(150%)——上/下篇卡片专属低模糊档。
+9. 三页 `assets/style.css?v=20261203a` → `20261204a` 强刷缓存（app.js 未动，维持 20261203b）。
+
+### 结果
+- 解析：三页 `document.styleSheets[0].cssRules.length=232`，无规则解析错误；CDP 逐项实测 barBF=blur(14px) saturate(1.6) brightness(1.12)、pagerBF=blur(8px) saturate(1.5)、copyBF=blur(6px) saturate(1.4)、sheetBF=blur(10px) saturate(1.5) brightness(1.16)，三态 visibility 随 body class 正确翻转。
+- **A/B 视觉零回归**：C:/Users/Chimven/AppData/Local/Temp/_shot.mjs 把当前 CSS 反向还原出「改前」副本（C:/Users/Chimven/AppData/Local/Temp/blog-before/），同一 chrome 实例、`document.getAnimations()` 全部冻结到 sheen 9s 周期同一相位（currentTime=6300ms 即扫到最亮处），对 home/list/postmid/postbot/sheet 五场景成对截图，Pillow 求差：home 最大灰度差 7（问候语 text-shadow 那一小圈）、list 1、postmid 1、postbot 8、sheet 34（仅集中在 14×3px 的微小边缘）——无肉眼可辨变化。
+
+### 踩坑
+- **本机 headless 测不出实机卡顿**：静止态四页 60fps、Emulation.setCPUThrottlingRate=8 也 60fps、longtask=0——软件光栅化把 backdrop/blur 开销吃掉了。前后对比只能靠「设计守恒（换合成属性 / 降模糊半径 / 摘隐藏层的渲染面）+ 像素级 A/B」兜底，不能拿帧率说事。
+- CDP 里 `Input.dispatchMouseEvent` 发 mouseWheel 在本机 headless 不产生 wheel 事件（自设 capture 计数 0/0，页面 wheel 处理器收不到），initHeroAnimation 的封面↔列表切换只能用「直接切 body class」复刻两态。
+- run_code 里 `spawn('python')` 起 http.server 静默失败（子进程 PATH 为空），8001 最后靠 ops_bash 起服务 + 处理掉两个 8001 僵尸进程（各占 LISTENING 但对请求 "Empty reply"）才好使；CDP 测量仍要在 run_code 内联跑（harness 进程有 globalThis.WebSocket，CLI node v20.18.0 没有）。
+
+## 2026-12-04 15:4x　字体子集化 + 隐藏态动画暂停 + resize 节流（m09843）
+
+### 需求
+- 用户（m09843）：「开120帧，并且加入性能优化」。解读：CSS 动画/过渡是时间基准、自动跟随刷新率，真正的活是压低每帧成本；因此本轮走「省每帧开销」路线，不改动画长相。
+
+### 实现
+- **字体子集化（本轮最大头）**：style.css 2,417,335 字节里 2,371,642 是两枚 base64 字体的 data URI（Anthropic Serif 219,645ch≈161KB、Noto Serif SC 2,151,975ch≈1.57MB，后者 unicode-range 含全部 4E00-9FFF）。全站文本字符集实测只有 1,043 个非空格字符（894 CJK/全角 + 97 拉丁），加安全集（ASCII/Latin-1/通用标点 U+2010-2027,2030-205E、·×€™↑→）共 1,212 码位。fontTools 4.63.0（须先 `pip install brotli`，否则 WOFF2 解码报 "The WOFF2 decoder requires the Brotli Python extension"）按 @font-face 的 unicode-range 切分、`--flavor=woff2 --layout-features=* --no-hinting`：Noto Serif SC 1,613,964→307,344 B（省 5.25×）、Anthropic Serif 164,732→133,696 B（仅 19%，GPOS 16KB + gvar 变量轴占大头）。**style.css 总计 2,417,335→634,392 字节（3.8×）**，两枚字体仍保持 base64 内嵌（单请求、无 FOUT），未拆外链+preload（serif 站点 FOUT 是视觉回归）。
+- **暂停隐藏态常驻动画**（assets/style.css，sheen reduced-motion 行后，+2 条规则 232→234）：`body.view-list .greet-ink / body.view-list .greeting #greetA / #greetB / body.view-list .greeting::before { animation-play-state: paused }`、`body[data-page="home"].view-cover .fab::before, .sheet:not(.show) .sheet-panel::before { animation-play-state: paused }`。120Hz 下不可见动画每帧仍 tick+paint（color-flow 动 background-position 是纯 paint 开销），specificity 高于 .greeting.toB #greetA 等 shorthand 规则故互不干扰。
+- **resize rAF 节流**（assets/app.js）：WIDTHS 行后加 `rafThrottle(fn)`；initSettings:412 / initHeroAnimation:639 / initArticleDock:841 三处 resize 改包（原读 offset* / rect 的 moveThumb×3 / measure / tick 在拖窗时每秒 120 次强制 layout）。
+- 可复现脚本 tools/subset-fonts.py（字符集自动收集 + 按 unicode-range 切分 + 就地替换 data URI）；原字体备份 tools/fonts/{AnthropicSerif,NotoSerifSC}.woff2，.gitignore 加 tools/fonts/（1.78MB 不进仓库）。
+- 三页 ?v 强刷缓存：style.css?v 20261204a→20261204b、app.js?v 20261203b→20261204b。
+
+### 验证
+- A/B 零回归（chrome port 9236，8000=改后 / 8001=改前）：home/list/postmid/postbot/sheet 五场景成对截图，`document.getAnimations()` 全部冻结到 sheen 9s 周期同一相位（currentTime=6300ms 即最亮处），Pillow 求差全部 identical（mean=0、px>8=0、max=0）。
+- 状态实测：view-list 时 greet-ink animation-play-state=paused（改前 running 但 greeting 已 hidden、无视觉差）；view-cover 时 fab::before=paused；sheet 关闭 panel::before=paused、打开 running；post 页 barBF=blur(14px) saturate(1.6) brightness(1.12)；cssRules=234；document.fonts 两枚均 loaded。目检 list/sheet/postbot 三张 after 截图：CJK + 代码块 + 上下篇 liquid 卡 + 设置面板三行 pill 玻璃卡均正常，子集无缺字。
+
+### 坑
+- node --check 对 edit 漏右括号极敏感：`addEventListener('resize', rafThrottle(() => {` 仍配 `})` 收尾会报 SyntaxError missing ) after argument list（app.js:416）导致全站 JS 全挂（无 fab、body 卡 booting）；正确收尾是 `}))`。
+- 封面→列表两态无法用 scrollTop 复刻（触发是 app.js:671 的 wheel 处理器 deltaY>0，不是滚动位置），要用 CDP Input.dispatchMouseEvent mouseWheel ×3。
+- 本机 headless 永远 60fps（含 CPU 限流 8x、longtask=0），测不出实机卡顿；「120帧」只能靠设计守恒 + 像素级 A/B 兜底，不能拿帧率说事。
+
 ## 当前状态
+- 15:4x — 字体子集化 + 隐藏态动画暂停 + resize 节流（m09843）：「开120帧，并且加入性能优化」。style.css 2,417,335→634,392 字节（3.8×）——Noto Serif SC 1,613,964→307,344 B（5.25×）、Anthropic Serif 164,732→133,696 B（19%），字符集实测全站只用 1,043 个非空格字符，fontTools 按 unicode-range 切分；两枚字体保持 base64 内嵌（单请求无 FOUT），备份 tools/fonts/（已 gitignore）。隐藏态常驻动画加 animation-play-state: paused（greeting/fab::before/sheet panel::before，120Hz 下不可见也 tick+paint）；assets/app.js 三处 resize 改 rAFThrottle（reader 交替读 offset*/rect，原拖窗每秒 120 次强制 layout）。验证：五场景像素级 A/B 全部 identical、cssRules=234、fonts loaded、after 截图目检无缺字。脚本 tools/subset-fonts.py 可复现。
+- 13:1x — 性能优化（m09605）：13 处 CSS（assets/style.css，视觉 A/B 截图零回归）——.liquid::before 扫光动画从 left 改 transform（这是全站唯一动布局属性的常驻动画，三枚悬浮按钮/设置面板/上下篇卡都带 .liquid）；顶栏 backdrop blur 30px→14px、设置面板 12→10、code-copy 10→6、新增 .pager .liquid 专档 blur(8px)；.article-bar-bg/.greeting/.fab/main 封面态补 visibility gating（opacity:0 不销毁 backdrop 渲染面）；.greet-ink drop-shadow 改 text-shadow、color-flow 保持但去掉 filter。诊断依据：这台开发机 headless 永远 60fps（含 CPU 限流 8x、longtask=0），测不出实机卡顿，所以优化走「设计守恒 + 像素级 A/B」路线。三页 style.css?v 升 20261204a 强刷缓存。
 - 00:2x — 第三篇文章上线（m09516）：按 deepseek-web-bridge 0.3.0 发布包 README 全文写成《用真实 Chrome 反代 DeepSeek 网页版：deepseek-web-bridge 0.3.0》（13552 字符），含「打包与上传到 GitHub 四步」专节；只改 posts.json（新文章一条）不动渲染层与 ?v= 版本号；headless 渲染与首页列表双端实测通过。
 - 16:5x — 关于页另存为 README.md（m09273）：「帮我将关于页另存为一份Readme的md文件，这样看源码的时候就有说明了」。README.md 原为技术说明文档，现保留其主体并把关于页七节正文（posts.json 的 site.about，1484 字符）逐字并入「## 关于」一节；另加「## 维护备忘」一节校订五处与代码现状的出入（文章字段 tag/pinned、字体已 base64 内嵌进 style.css:19、顶部白条改悬浮按钮组、设置面板新增正文宽度+界面动效、已知问题已是广告拦截器版本）。只改 README.md，未动 about.html / posts.json / ?v 版本号；工作树 6→7 个 M。
 - 12:53 — 正文字号档位文案「标准」→「默认」（m09205）：与新「正文宽度」行用词统一（两行中间档都叫「默认」）；只改标签不动 data-v，存量偏好无感；app.js?v 升 20261203b（style.css 不动，保持缓存）。
@@ -1704,7 +1758,7 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 |---|---|
 | 位置 | `C:/Users/Chimven/Desktop/基础模型/blog/` |
 | 文件 | index/post/about/404 四页 + assets（app.js、style.css——字体 base64 全内嵌）+ posts.json + avatar.jpg + 本日志 |
-| 体积 | 约 2.5MB（style.css 2.4MB，含两个 base64 字体） |
+| 体积 | 约 700KB（style.css 634KB，含两个 base64 子集字体） |
 | 文章 | 3 篇 |
 | 构建步骤 | 无 |
 | 外部依赖 | 无 |

@@ -1662,7 +1662,32 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 本轮只动 app.js：三页 `app.js?v=20261203a` → `?v=20261203b`；style.css 未动、保持 20261203a 缓存不重新下载（2.4MB base64 字体文件，能不重新拉就不拉）。
 - headless 实测 1440x900：设置面板四行文本为「主题 浅色 深色 系统 / 正文字号 小 默认 大 / 正文宽度 仅电脑端 窄 默认 宽 / 界面动效」，全文已无「标准」字样；截图确认 pill 选中态正常。
 
+## 2026-12-04 00:2x　第三篇文章：deepseek-web-bridge 0.3.0 深度解析（m09516）
+
+用户 m09516：「@D:\Users\Chimven\Documents\deepseek-harness\反代ds\dist\deepseek-web-bridge-0.3.0.zip 去解析一下这个，在帮我按照里面的readme写一篇对应内容的博客，以及上传到GitHub服务器的方式」。
+
+### 需求
+1. 解析该发布包（含其中 README）；
+2. 按 README 内容写一篇对应博客文章；
+3. 文章里要包含「上传到 GitHub 服务器的方式」。
+
+### 实现
+- 包已全部读完：解压 25 个条目，README.md 全文 45202 字符 / 1285 行（18 章 + 附录 A/B）逐章读完；src 七个模块、dsh-plugin、tools/verify.mjs、scripts/doctor.mjs、tests 全部过目。
+- 文章按现有第二篇的体裁写（引言 blockquote → 分节 → 常见问题 → 相关链接 → 尾注），**刻意不用 Markdown 表格**——博客手写渲染器不支持表格（assets/app.js 只支持标题/粗斜体/行内代码/代码块/引用/列表/分割线/链接/图片）。
+- 结构：这是什么 / 为什么不是直连 / 三条红线 / 总体架构（ASCII 图 + 三不变量）/ 四种更简单做法为何不用 / 十二步关键步骤 / 目录结构 / 三分钟跑起来 / 三层自检与验收 / 防封清单 / 接入 DSH 两路线 / 三条运维硬规矩 / 已知边界 / **打包与上传到 GitHub（四步）** / 常见问题 / 相关链接 / 尾注。
+- 「上传到 GitHub」按用户点名写全四步：①先确认 .gitignore 拦 .data/ gens/ logs/ dist/ .env tools/archive/；②gh auth login + git init/commit + gh repo create --source=. --push（或网页建仓后手工 remote add + push），并提醒改 package.json 的 repository.url 占位符；③npm run release:pack 出 dist zip → git tag -a v0.3.0 → push tag → gh release create 附 zip（zip 在 dist/ 被 gitignore，只作附件不进 commit）；④后续发版流程与三处必查（README 版本号 / INCLUDE 白名单 / dist 清空）。
+- 只改 posts.json：在 posts 数组插入新文章（slug=deepseek-web-bridge / date=2026-12-04 / tag=开源 / tags=[DeepSeek,DSH] / content 13552 字符）。app.js fetch posts.json 用 cache:no-cache 且无 ?v= 参数，**不需要动任何版本号**；about.html / index.html / post.html / assets 全部未碰，站点渲染层零影响。
+
+### 结果
+- 本地 headless（http://127.0.0.1:8000）实测：post.html?slug=deepseek-web-bridge 渲染出 h3×17 / h4×14 / pre×10 / li×62 / 行内 code×203 / 引用×3 / 外链×4，六大章节锚点（总体架构/三条红线/打包与上传到 GitHub/gh repo create/已知边界/防封策略）全部在 DOM 中；index.html 首页列表出现新文章卡片与链接；post.html 的 h1 标题正确。
+- 工作树新增 2 个 M：posts.json + CHANGELOG.md（本日志），等用户跑桌面「提交博客.bat」推送。
+
+### 踩坑
+- python zipfile one-liner 里 zip(z.infolist()) 解包报 ValueError not enough values to unpack → 写成 .py 脚本逐行 print 再执行。
+- ops_stat 对 D: 盘工作区外路径返回 undefined（不影响后续直接读取）。
+- CDP 验证环境里 node 找不到 `ws` 模块 → 改走 chrome --headless=new --virtual-time-budget --dump-dom 做渲染断言（之前会话记的 WS 脚本在本机 node 环境不可复用）。
 ## 当前状态
+- 00:2x — 第三篇文章上线（m09516）：按 deepseek-web-bridge 0.3.0 发布包 README 全文写成《用真实 Chrome 反代 DeepSeek 网页版：deepseek-web-bridge 0.3.0》（13552 字符），含「打包与上传到 GitHub 四步」专节；只改 posts.json（新文章一条）不动渲染层与 ?v= 版本号；headless 渲染与首页列表双端实测通过。
 - 16:5x — 关于页另存为 README.md（m09273）：「帮我将关于页另存为一份Readme的md文件，这样看源码的时候就有说明了」。README.md 原为技术说明文档，现保留其主体并把关于页七节正文（posts.json 的 site.about，1484 字符）逐字并入「## 关于」一节；另加「## 维护备忘」一节校订五处与代码现状的出入（文章字段 tag/pinned、字体已 base64 内嵌进 style.css:19、顶部白条改悬浮按钮组、设置面板新增正文宽度+界面动效、已知问题已是广告拦截器版本）。只改 README.md，未动 about.html / posts.json / ?v 版本号；工作树 6→7 个 M。
 - 12:53 — 正文字号档位文案「标准」→「默认」（m09205）：与新「正文宽度」行用词统一（两行中间档都叫「默认」）；只改标签不动 data-v，存量偏好无感；app.js?v 升 20261203b（style.css 不动，保持缓存）。
 - 12:46 — 设置面板新增「正文宽度」（仅电脑端可调，m08997）：窄 600 / 默认（CSS 响应式 720/760/820）/ 宽 880，localStorage blog-width 持久化；只作用于文章页（applyWidth 判 dataset.page 为 post），≤767px 整行隐藏；post.html 头部早应用防首帧闪跳；三页 ?v 升 20261203a。
@@ -1680,7 +1705,7 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 | 位置 | `C:/Users/Chimven/Desktop/基础模型/blog/` |
 | 文件 | index/post/about/404 四页 + assets（app.js、style.css——字体 base64 全内嵌）+ posts.json + avatar.jpg + 本日志 |
 | 体积 | 约 2.5MB（style.css 2.4MB，含两个 base64 字体） |
-| 文章 | 2 篇 |
+| 文章 | 3 篇 |
 | 构建步骤 | 无 |
 | 外部依赖 | 无 |
 | 许可 | MIT |

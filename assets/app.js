@@ -207,8 +207,9 @@ function buildChrome() {
       <h4>标签</h4>
       <div id="drawerByTag"></div>
     </section>
-    <section class="drawer-sec drawer-sec-tool">
-      <h4 class="drawer-tool-h" aria-label="工具"><a class="tool-link liquid" href="https://chimven.github.io/chimven-dsh-remote/" target="_blank" rel="noopener noreferrer" aria-label="工具：远程控制 DeepSeek Harness" title="远程控制 DeepSeek Harness">${ICONS.wrench}</a></h4>
+    <section class="drawer-sec">
+      <h4>工具</h4>
+      <div id="drawerByTool"></div>
     </section>`
   document.body.append(bd, drawer)
 
@@ -264,7 +265,22 @@ function buildChrome() {
 }
 
 /* ---------- 集合抽屉内容 ---------- */
+/* 工具（外链）目录：与时间/标签同构的可展开分组，点组头展开后给出工具链接 */
+const TOOLS = [
+  { name: '远程 DSH', title: '远程控制 DeepSeek Harness', href: 'https://chimven.github.io/chimven-dsh-remote/' },
+]
 function fillDrawer(data) {
+  // 工具目录：复用 .grp 结构，body 里放外链（target=_blank）
+  const renderTools = (tools) => tools.length ? tools.map((t) => `
+    <div class="grp">
+      <button class="grp-head" type="button" aria-expanded="false">${esc(t.name)}</button>
+      <div class="grp-body"><div class="grp-inner">
+        <a class="tool-item" href="${esc(t.href)}" target="_blank" rel="noopener noreferrer">
+          <span class="tool-item-ic" aria-hidden="true">${ICONS.wrench}</span>
+          <span class="tool-item-tx">${esc(t.title || t.name)}</span>
+        </a>
+      </div></div>
+    </div>`).join('') : '<div class="drawer-empty">暂时没有内容</div>'
   const posts = data.posts || []
   const groups = (keyFn) => {
     const m = new Map()
@@ -288,6 +304,8 @@ function fillDrawer(data) {
   const boxDate = $('#drawerByDate'), boxTag = $('#drawerByTag')
   if (boxDate) boxDate.innerHTML = byDate
   if (boxTag) boxTag.innerHTML = byTag
+  const boxTool = $('#drawerByTool')
+  if (boxTool) boxTool.innerHTML = renderTools(TOOLS)
   // 手风琴：点击展开/收起，交给 CSS grid 过渡
   $$('.grp-head').forEach((head) => {
     head.addEventListener('click', () => {

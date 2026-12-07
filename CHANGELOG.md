@@ -1788,3 +1788,14 @@ M.Chinven@outlook.com
 5. **文章页上下篇改按发布时间正序**（assets/app.js:483-490 renderPost）：原先直接取 loadData 排好的前后索引，而那套排序是「置顶优先 + 日期倒序」，置顶的《写在开篇》被排到数组中间，导致「反代 DS 是中间一篇」。改为复制一份按 date 升序做稳定排序（同日篇目保持 posts 内顺序）再取前后篇。现在的链：写在开篇（11-25）→ 远程控制 DSH（11-25）→ 反代 DS（12-04）。
 
 缓存：app.js 与 style.css 都改，三页 ?v 升 20261207a。
+---
+
+## 2026-12-07 18:1x — 工具目录改为可展开式（m12258）
+
+用户看完成品后否掉上一版的扳手大图标：「工具目录不要这样，请做成和标签目录和时间目录一样的，展开后列出工具如远程dsh」。
+
+- **结构同构**（assets/app.js）：抽屉第三块改回标准 `<section class="drawer-sec"><h4>工具</h4><div id="drawerByTool"></div></section>`；新增 `const TOOLS = [{ name: '远程 DSH', title: '远程控制 DeepSeek Harness', href: 'https://chimven.github.io/chimven-dsh-remote/' }]`，fillDrawer 的 renderTools() 复用 .grp/.grp-head/.grp-body/.grp-inner 四件套——组头是工具名「远程 DSH」，展开后 body 里是外链条目（扳手小图标 15px + 完整标题），target=_blank + rel=noopener。`$$('.grp-head')` 的全量手风琴绑定自动覆盖工具组，无需新代码：点组头 toggle .open，style.css:718 的 + 转 ×、:719-724 的 grid 0fr→1fr 平滑展开与时间/标签完全一致。
+- **样式**（assets/style.css）：删 .drawer-sec-tool/.drawer-tool-h/.tool-link（46×46 图标钮），改 .grp-inner a.tool-item（flex + gap 9px，扳手小图标 .tool-item-ic 15px，hover 由 text-mute 变 text，配色/缩进继承 .grp-inner a）。工具数据集中在 TOOLS 数组，将来加工具只加一行。
+- **缓存**：index/post/about 三页 style.css?v 与 app.js?v 升 20261207b。
+- **验证**：headless dump-dom——index / about / post 三页均渲染出 `<h4>工具</h4>` + 组头「远程 DSH」（aria-expanded=false）+ 唯一 tool-item 外链（href=`https://chimven.github.io/chimven-dsh-remote/`、文字「远程控制 DeepSeek Harness」）；全页 5 个 grp-head = 2 时间 + 2 标签 + 1 工具，共用同一套展开绑定；旧选择器 drawer-sec-tool/tool-link 在源码与 DOM 中均已清零；post 页 #fabMenu 仍是「返回集合页」的 < 箭头；`node --check` 通过。
+

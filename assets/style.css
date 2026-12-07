@@ -731,17 +731,16 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 }
 .grp-inner a:hover { color: var(--text); }
 .drawer-empty { font-size: 13px; color: var(--text-mute); padding: 8px 0; }
-/* 工具目录：一枚扳手图标（无文字），点击跳到远程控制 DSH 的固定部署页 */
-.drawer-sec-tool { margin-bottom: 24px; }
-.drawer-tool-h { display: flex; margin: 0; }
-.tool-link {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 46px; height: 46px; border-radius: 15px;
-  color: var(--text); text-decoration: none;
-  transition: opacity .18s, transform .18s;
+/* 工具目录：与时间/标签同构的可展开分组，展开后是外链条目（扳手小图标 + 文字） */
+.grp-inner a.tool-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 0 13px 16px; font-size: 13.5px; color: var(--text-soft);
+  text-decoration: none; line-height: 1.5; transition: color .18s;
 }
-.tool-link:hover { opacity: .68; transform: translateY(-1px); }
-.tool-link svg { width: 21px; height: 21px; display: block; }
+.grp-inner a.tool-item:hover { color: var(--text); }
+.tool-item-ic { display: inline-flex; flex: none; color: var(--text-mute); transition: color .18s; }
+.tool-item-ic svg { width: 15px; height: 15px; display: block; }
+.grp-inner a.tool-item:hover .tool-item-ic { color: var(--text); }
 
 /* ============ 设置面板：短卡片 → 长卡片 detent ============ */
 .sheet {

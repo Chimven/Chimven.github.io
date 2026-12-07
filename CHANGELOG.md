@@ -1799,3 +1799,14 @@ M.Chinven@outlook.com
 - **缓存**：index/post/about 三页 style.css?v 与 app.js?v 升 20261207b。
 - **验证**：headless dump-dom——index / about / post 三页均渲染出 `<h4>工具</h4>` + 组头「远程 DSH」（aria-expanded=false）+ 唯一 tool-item 外链（href=`https://chimven.github.io/chimven-dsh-remote/`、文字「远程控制 DeepSeek Harness」）；全页 5 个 grp-head = 2 时间 + 2 标签 + 1 工具，共用同一套展开绑定；旧选择器 drawer-sec-tool/tool-link 在源码与 DOM 中均已清零；post 页 #fabMenu 仍是「返回集合页」的 < 箭头；`node --check` 通过。
 
+---
+
+## 2026-12-07 18:5x — 工具目录改为单层可展开（m12397）
+
+用户看完成品再收敛一层：「是工具标签可以折叠，展开显示相关网页名，点击可跳转，没必要再加一层远程dsh」。
+
+- **去掉二级分组**（assets/app.js）：抽屉第三块删掉 <h4>工具</h4>，整个「工具」直接就是一个 .grp——组头文字「工具」本身承担折叠开关，展开后 body 里平铺工具链接（扳手小图标 + 站点名「远程控制 DeepSeek Harness」，target=_blank + rel=noopener）。此前是「工具 > 远程 DSH > 链接」两层，要展开两次才见真链接。
+- **TOOLS 数组瘦身**：只剩 { title, href }——name 字段（原二级组头「远程 DSH」）随二级分组一起删除。
+- 时间/标签两个目录结构不变；工具组依旧挂 $$('.grp-head') 全量绑定，+→×、grid 0fr→1fr 过渡原样复用，CSS 零改动。
+- **缓存**：index/post/about 三页 style.css?v 与 app.js?v 升 20261207c。
+- **验证**：headless dump-dom（python 8027 + chrome 全路径）——index/post 两页均有 #drawerByTool + 组头「工具」(aria-expanded=false) + 唯一 tool-item（href 正确）+ 文字「远程控制 DeepSeek Harness」；grp-head 共 5 个（2 时间 + 2 标签 + 1 工具）；「远程 DSH」与 <h4>工具</h4> 在 DOM 中均为 0；node --check 通过。

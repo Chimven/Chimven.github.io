@@ -1822,3 +1822,16 @@ M.Chinven@outlook.com
 - **缓存**：index/post/about 三页 style.css?v 与 app.js?v 升 20261207d。
 - **验证**：headless dump-dom（chrome 全路径 C:/Program Files/Google/Chrome/Application/chrome.exe）——tool-item 计数 1、inner text 恰为「远程控制 DeepSeek Harness」、tool-item-ic 0、wrench 0；全页 svg 6 个 = 剩余 ICONS（menu/gear/info/home/back/pin）；console 错误 0。
 
+
+## 2026-12-08 01:2x — 设置面板字号/宽度改为滑块（m12727）
+
+用户需求（附 DSH 应用模型 effort 滑块截图 ref m12725）：把设置面板的「正文字号」「正文宽度」两处三档胶囊选择改成滑块，样式参考 effort 滑动块。
+
+- **原生 input[type=range]**（assets/app.js）：buildChrome() 设置面板 markup 里两个 pill-group（pillSize/pillWidth）换成 .setting-row.slider-row——.slider-head（标签 + .slider-val 当前档位名）+ .slider-body（input.sl#sizeSlider/#widthSlider，min 0 / max 2 / step 1 + .slider-scale 两端端点名 小/大、窄/宽）。新增常量 SIZE_STEPS=['s','m','l']、SIZE_LABELS、WIDTH_STEPS=['n','d','w']、WIDTH_LABELS——存量 localStorage（blog-size 的 s/m/l、blog-width 的 n/d/w）无缝沿用；initSettings() 的 click 处理换成 bindSlider(id, steps, apply) 绑 input 事件；syncSettingsUI() 拆出 syncSlider() 回填 value/--p/aria-valuetext/档位名；resize 处理精简为主题滑块单测（滑块填充由 CSS 变量驱动无需重算）。applySize/applyWidth/WIDTHS/SIZES 逻辑零改动（--fs 0.93/1/1.1、--measure 仅 post 页生效）。
+- **视觉语言完全沿用站内既有**（assets/style.css 追加滑块块，未新增风格）：填充渐变用本站橙色 #D4764E→#B85635（.pill-thumb/.switch.on 同源）、滑块白圆 #fff→#EFEAE2 + 0 1px 4px rgba(0,0,0,.22)（.switch::after 同源）、未填充轨道 rgba(127,127,127,.16)、端点小字 11.5px --text-mute、档位值 --accent 600 字重；未照搬 effort 的紫色。填充终点 calc(var(--p) * (100% - var(--knob)))（--p 0..1 由 JS 写 inline style）恰好抵滑块左缘，两端无残段；knob 20px / track 6px / input 高 30px 保触摸区，::-moz-range-* 分支补 Firefox；深色主题由全局 [data-theme] 变量自动适配。
+- **缓存**：index/post/about 三页 style.css?v 与 app.js?v 升 20261208a。
+- **验证**：CDP（chrome 158 headless + node WebSocket，本地服务 8401）——面板开合正常、初始档位「默认/默认」；拖到 2 档 → 档位名「大」+ --fs 1.1 + localStorage blog-size=l + --p 1；真实按键 ArrowLeft 回 1 档（键盘可用）；post 页宽度滑块 0 档 → --measure min(600px,100%) + .wrap 跟随 + blog-width=n；390px 移动视口宽度行 display:none、字号滑块在、sheetW 370、.sheet-scroll overflow 仍 hidden；--p=0 无左端残段；console 错误 0。浅色/深色截图确认「正文字号｜默认」+ 橙色渐变填充条 + 白圆滑块 + 两端「小/大」。
+- node --check 通过。
+
+---
+

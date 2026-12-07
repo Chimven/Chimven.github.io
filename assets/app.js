@@ -117,6 +117,9 @@ const THEME_KEY = 'blog-theme', SIZE_KEY = 'blog-size', MOTION_KEY = 'blog-motio
 const SIZES = { s: 0.93, m: 1, l: 1.1 }
 // 文章页正文宽度（仅电脑端可调）：窄/默认/宽 —— 默认不写内联，交给 CSS 响应式值
 const WIDTHS = { n: 'min(600px, 100%)', w: 'min(880px, 100%)' }
+// 字号/宽度改用滑块后：档位键 ↔ 滑块索引(0/1/2) ↔ 档位名（存量 s/m/l、n/d/w 偏好无缝沿用）
+const SIZE_STEPS = ['s', 'm', 'l'], SIZE_LABELS = { s: '小', m: '默认', l: '大' }
+const WIDTH_STEPS = ['n', 'd', 'w'], WIDTH_LABELS = { n: '窄', d: '默认', w: '宽' }
 // resize 拖窗时 120Hz 每秒 120 次事件，每次都读 offset*/rect = 强制同步 layout；
 // rAF 合帧后每帧最多跑一次，视觉无差（同一帧内多次 resize 取最后一次即可）
 function rafThrottle(fn) { let raf = 0; return (...args) => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; fn(...args) }) } }
@@ -234,22 +237,24 @@ function buildChrome() {
             <button class="pill" data-v="auto">系统</button>
           </div>
         </div>
-        <div class="setting-row">
-          <span>正文字号</span>
-          <div class="pill-group" id="pillSize">
-            <span class="pill-thumb" aria-hidden="true"></span>
-            <button class="pill" data-v="s">小</button>
-            <button class="pill" data-v="m">默认</button>
-            <button class="pill" data-v="l">大</button>
+        <div class="setting-row slider-row">
+          <div class="slider-head">
+            <span>正文字号</span>
+            <span class="slider-val" id="sizeVal">默认</span>
+          </div>
+          <div class="slider-body">
+            <input type="range" class="sl" id="sizeSlider" min="0" max="2" step="1" value="1" aria-label="正文字号">
+            <div class="slider-scale" aria-hidden="true"><span>小</span><span>大</span></div>
           </div>
         </div>
-        <div class="setting-row desktop-only">
-          <span>正文宽度<span class="row-note">仅电脑端</span></span>
-          <div class="pill-group" id="pillWidth">
-            <span class="pill-thumb" aria-hidden="true"></span>
-            <button class="pill" data-v="n">窄</button>
-            <button class="pill" data-v="d">默认</button>
-            <button class="pill" data-v="w">宽</button>
+        <div class="setting-row slider-row desktop-only">
+          <div class="slider-head">
+            <span>正文宽度<span class="row-note">仅电脑端</span></span>
+            <span class="slider-val" id="widthVal">默认</span>
+          </div>
+          <div class="slider-body">
+            <input type="range" class="sl" id="widthSlider" min="0" max="2" step="1" value="1" aria-label="正文宽度">
+            <div class="slider-scale" aria-hidden="true"><span>窄</span><span>宽</span></div>
           </div>
         </div>
         <div class="setting-row">
@@ -418,12 +423,14 @@ function initSettings() {
   $$('#pillTheme .pill').forEach((b) => b.addEventListener('click', () => {
     applyTheme(b.dataset.v); syncSettingsUI()
   }))
-  $$('#pillSize .pill').forEach((b) => b.addEventListener('click', () => {
-    applySize(b.dataset.v); syncSettingsUI()
-  }))
-  $$('#pillWidth .pill').forEach((b) => b.addEventListener('click', () => {
-    applyWidth(b.dataset.v); syncSettingsUI()
-  }))
+  // 字号/宽度滑块：原生 range（键盘方向键/触摸都能用），索引 0/1/2 ↔ s/m/l、n/d/w
+  const bindSlider = (id, steps, apply) => {
+    const el = document.getElementById(id)
+    if (!el) return
+    el.addEventListener('input', () => { apply(steps[+el.value] || steps[1]); syncSettingsUI() })
+  }
+  bindSlider('sizeSlider', SIZE_STEPS, applySize)
+  bindSlider('widthSlider', WIDTH_STEPS, applyWidth)
   const sw = $('#switchMotion')
   sw?.addEventListener('click', () => {
     let on = true
@@ -431,11 +438,9 @@ function initSettings() {
     applyMotion(!on); syncSettingsUI()
   })
 
-  // 视口变化时重新定位滑块（按钮宽度可能改变）
+  // 视口变化时重新定位主题滑块（按钮宽度可能改变；字号/宽度滑块的填充由 CSS 变量驱动，无需重算）
   addEventListener('resize', rafThrottle(() => {
-    const theme = document.documentElement.dataset.theme || 'auto'
-    let sz = 'm', wd = 'd'; try { sz = localStorage.getItem(SIZE_KEY) || 'm'; wd = localStorage.getItem(WIDTH_KEY) || 'd' } catch (e) {}
-    moveThumb('pillTheme', theme); moveThumb('pillSize', sz); moveThumb('pillWidth', wd)
+    moveThumb('pillTheme', document.documentElement.dataset.theme || 'auto')
   }))
 }
 
@@ -451,16 +456,27 @@ function moveThumb(groupId, value) {
   thumb.style.opacity = '1'
 }
 
+// 滑块回填：进度变量 --p 同时驱动滑块位置与轨道填充终点（填充到滑块前缘，两端无残段）
+function syncSlider(id, steps, labels, valId, v) {
+  const el = document.getElementById(id)
+  if (!el) return
+  let i = steps.indexOf(v); if (i < 0) i = 1
+  el.value = String(i)
+  el.style.setProperty('--p', String(i / (steps.length - 1)))
+  el.setAttribute('aria-valuetext', labels[steps[i]])
+  const lab = document.getElementById(valId)
+  if (lab) lab.textContent = labels[steps[i]]
+}
 function syncSettingsUI() {
   const st = document.documentElement.dataset.theme || 'auto'
   $$('#pillTheme .pill').forEach((b) => b.classList.toggle('on', b.dataset.v === st))
   let sz = 'm', on = true, wd = 'd'
   try { sz = localStorage.getItem(SIZE_KEY) || 'm'; on = localStorage.getItem(MOTION_KEY) !== '0'; wd = localStorage.getItem(WIDTH_KEY) || 'd' } catch (e) {}
-  $$('#pillSize .pill').forEach((b) => b.classList.toggle('on', b.dataset.v === sz))
-  $$('#pillWidth .pill').forEach((b) => b.classList.toggle('on', b.dataset.v === wd))
+  syncSlider('sizeSlider', SIZE_STEPS, SIZE_LABELS, 'sizeVal', sz)
+  syncSlider('widthSlider', WIDTH_STEPS, WIDTH_LABELS, 'widthVal', wd)
   $('#switchMotion')?.classList.toggle('on', on)
-  // 滑块定位需在布局完成后，用 rAF 保证 offsetWidth 可读
-  requestAnimationFrame(() => { moveThumb('pillTheme', st); moveThumb('pillSize', sz); moveThumb('pillWidth', wd) })
+  // 主题滑块位移需在布局完成后读 offsetWidth，用 rAF 保证可读
+  requestAnimationFrame(() => moveThumb('pillTheme', st))
 }
 
 /* ---------- 渲染：首页列表 ---------- */

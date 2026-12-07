@@ -837,6 +837,55 @@ body[data-page="post"] .wrap { transition: max-width .35s cubic-bezier(.32,.72,0
 }
 .switch.on { background: linear-gradient(135deg, #D4764E, #B85635); }
 .switch.on::after { transform: translateX(20px); }   /* 3+20+22=45，左右各留 3px */
+/* 字号/宽度滑块（仿 effort 滑杆）：原生 range + 渐变填充，填充终点=滑块前缘
+   交互与无障碍（方向键/触摸/读屏）全部由原生 range 提供，样式只做外观 */
+.slider-row { flex-direction: column; align-items: stretch; gap: 9px; }
+.slider-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.slider-val { font-size: 12.5px; font-weight: 600; color: var(--accent); }
+input.sl {
+  --p: .5;                 /* 归一化进度 0..1，JS 写入；.5 兜底防样式先于 JS 生效时无填充 */
+  --knob: 20px;            /* 滑块直径 */
+  --track: 6px;            /* 轨道粗细，与全站滚动条同粗 */
+  width: 100%; height: 30px;   /* 高度即触摸区，视觉滑块仍 20px */
+  margin: 0; padding: 0; display: block;
+  background: transparent; border: 0;
+  appearance: none; -webkit-appearance: none;
+  cursor: pointer;
+}
+/* 填充终点 = --p × (轨道长 − 滑块直径)：恰好抵到滑块左缘，两端都不留残段 */
+input.sl::-webkit-slider-runnable-track {
+  height: var(--track); border-radius: 999px;
+  background: linear-gradient(90deg,
+    #D4764E 0, #B85635 calc(var(--p) * (100% - var(--knob))),
+    rgba(127,127,127,.16) calc(var(--p) * (100% - var(--knob))) 100%);
+}
+input.sl::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: var(--knob); height: var(--knob); border-radius: 50%; border: 0;
+  background: linear-gradient(140deg, #fff, #EFEAE2);   /* 与开关滑块同源 */
+  box-shadow: 0 1px 4px rgba(0,0,0,.22);
+  margin-top: calc((var(--track) - var(--knob)) / 2);  /* (6-20)/2=-7px，压在轨道中线 */
+  transition: transform .18s cubic-bezier(.32,.72,0,1);
+}
+input.sl:active::-webkit-slider-thumb { transform: scale(1.08); }
+/* 键盘焦点环画在滑块外圈（轨道不参与） */
+input.sl:focus-visible { outline: none; }
+input.sl:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(196,99,63,.28), 0 1px 4px rgba(0,0,0,.22);
+}
+/* Firefox：进度条与轨道分开上色，等价于 webkit 的单条渐变 */
+input.sl::-moz-range-track { height: var(--track); border-radius: 999px; background: rgba(127,127,127,.16); }
+input.sl::-moz-range-progress { height: var(--track); border-radius: 999px; background: linear-gradient(90deg, #D4764E, #B85635); }
+input.sl::-moz-range-thumb {
+  width: var(--knob); height: var(--knob); border: 0; border-radius: 50%;
+  background: linear-gradient(140deg, #fff, #EFEAE2);
+  box-shadow: 0 1px 4px rgba(0,0,0,.22);
+}
+/* 轨道两端的档位名（ Faster / Smarter 的位置） */
+.slider-scale {
+  display: flex; justify-content: space-between;
+  font-size: 11.5px; color: var(--text-mute);
+}
 
 /* ============ 页面切换遮罩：淡入盖旧页 → 跳转 → 新页淡出 ============ */
 .page-veil {

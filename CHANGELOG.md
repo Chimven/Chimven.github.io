@@ -1810,3 +1810,15 @@ M.Chinven@outlook.com
 - 时间/标签两个目录结构不变；工具组依旧挂 $$('.grp-head') 全量绑定，+→×、grid 0fr→1fr 过渡原样复用，CSS 零改动。
 - **缓存**：index/post/about 三页 style.css?v 与 app.js?v 升 20261207c。
 - **验证**：headless dump-dom（python 8027 + chrome 全路径）——index/post 两页均有 #drawerByTool + 组头「工具」(aria-expanded=false) + 唯一 tool-item（href 正确）+ 文字「远程控制 DeepSeek Harness」；grp-head 共 5 个（2 时间 + 2 标签 + 1 工具）；「远程 DSH」与 <h4>工具</h4> 在 DOM 中均为 0；node --check 通过。
+
+---
+
+## 2026-12-07 19:5x — 工具条目去掉小扳手图标（m12579）
+
+用户看完抽屉成品后反馈：「这个前面就不要有小扳手了」（指工具目录展开后「🔧 远程控制 DeepSeek Harness」条目左侧的扳手小图标）。
+
+- **条目只留文字**（assets/app.js）：renderTools() 里 tool-item 的 innerHTML 删掉 `<span class="tool-item-ic" aria-hidden="true">${ICONS.wrench}</span>` 与包裹文字的 tool-item-tx span，现在直接是纯文字 ${esc(t.title)}`——排版/配色继承 .grp-inner a，与时间、标签目录里的文章链接完全一致（display:block、padding 8px 0 13px 16px、13.5px、text-soft）。
+- **清理死代码**：删 ICONS.wrench 定义（assets/app.js 原 159 行，全仓再无引用）；删 assets/style.css 的 .tool-item-ic 三行与 .grp-inner a.tool-item 四条规则（与 .grp-inner a 逐值相同，属冗余）。
+- **缓存**：index/post/about 三页 style.css?v 与 app.js?v 升 20261207d。
+- **验证**：headless dump-dom（chrome 全路径 C:/Program Files/Google/Chrome/Application/chrome.exe）——tool-item 计数 1、inner text 恰为「远程控制 DeepSeek Harness」、tool-item-ic 0、wrench 0；全页 svg 6 个 = 剩余 ICONS（menu/gear/info/home/back/pin）；console 错误 0。
+

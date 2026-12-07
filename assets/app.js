@@ -156,7 +156,6 @@ const ICONS = {
   info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v6"/><path d="M12 16.6v.2"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-7h5v7"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
-  wrench: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
   pin: '<svg class="pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/></svg>',
 }
 
@@ -274,7 +273,7 @@ function fillDrawer(data) {
     <div class="grp">
       <button class="grp-head" type="button" aria-expanded="false">工具</button>
       <div class="grp-body"><div class="grp-inner">
-        ${tools.map((t) => `<a class="tool-item" href="${esc(t.href)}" target="_blank" rel="noopener noreferrer" title="${esc(t.title)}"><span class="tool-item-ic" aria-hidden="true">${ICONS.wrench}</span><span class="tool-item-tx">${esc(t.title)}</span></a>`).join('')}
+        ${tools.map((t) => `<a class="tool-item" href="${esc(t.href)}" target="_blank" rel="noopener noreferrer" title="${esc(t.title)}">${esc(t.title)}</a>`).join('')}
       </div></div>
     </div>` : ''
   const posts = data.posts || []

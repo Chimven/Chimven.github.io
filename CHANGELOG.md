@@ -1774,3 +1774,17 @@ M.Chinven@outlook.com
 - 2026-12-02 20:24 文章开头链接措辞调整：按反馈去掉「手机」字样（电脑也能打开），句尾只保留「见下文」。
 - 2026-12-02 20:29 开头段语病修正：「很能折腾的 Agent 运行时」搭配不当改「玩法很多」；补「运行」；「让手机浏览器远程控制你电脑上的 dsh」改「让你在浏览器里远程控制电脑上的 dsh」（电脑也能开）；破折号句补主语「链路」。
 - 2026-12-02 20:45 字体全部 base64 内嵌进 style.css：Anthropic Serif + Noto Serif SC 两个 data URI 直接写在 @font-face，删 assets/fonts/ 三个 woff2 与三页的字体 preload（否则 preload 会把文件再下一遍），顺手移除无人引用的 Anthropic Sans @font-face（--sans 本来就等于 --serif）；三页 ?v 升 20261202e 强刷缓存。动机：外链字体遇缓存/CDN 抖动会「时好时坏」，内嵌后与 favicon 一样完全自包含。
+
+---
+
+## 2026-12-07 17:0x — 五项迭代（m12052）
+
+用户一次提了五处修改，逐一落实：
+
+1. **文章页左上角集合图标 → 返回图标「<」**（assets/app.js:175-182 buildChrome、:315-318 initDrawer）：#fabMenu 按 body[data-page] 分流——post 页是 <a href="index.html"> + 新增 ICONS.back（chevron-left「<」）+ aria-label 返回集合页；首页/关于页仍是 button + 三横 + 抽屉开关。initDrawer 的点击绑定加 tagName === 'BUTTON' 守卫，文章页的返回链接不再顺带弹抽屉；右滑开抽屉手势所有页保留。此改动模仿的是右上「关于」钮在 about 页换小房子的既有成例（:184-187 附近）。
+2. **反代 DS 文章改名**：《用真实 Chrome 反代 DeepSeek 网页版：deepseek-web-bridge 0.3.0》→《将DeepSeek网页版代入DeepSeek Harness》。只动 posts.json 的 title；正文与站内链接都按 slug 寻址，不受影响。
+3. **标签目录改名**（posts.json）：随笔→伊始（写在开篇）；开源→有关DSH（反代 DS、远程控制 DSH 两篇；opening.tags[] 里的「随笔」同步改）。抽屉分组键 p.tag || tags[0] 跟随数据，不用动渲染层。
+4. **集合抽屉新增「工具」目录**（assets/app.js:208-212、style.css .tool-link）：第三块 section 只放一枚扳手图案（ICONS.wrench，feather tool 图标路径）没有文字，点进是固定部署的远程控制页 https://chimven.github.io/chimven-dsh-remote/（target=_blank + rel=noopener；initPageTransitions 只拦同源 .html，外链原样跳转）。样式：46×46 液态玻璃圆角 15px，hover 微沉+变浅，h4 用 aria-label="工具" 保无障碍。
+5. **文章页上下篇改按发布时间正序**（assets/app.js:483-490 renderPost）：原先直接取 loadData 排好的前后索引，而那套排序是「置顶优先 + 日期倒序」，置顶的《写在开篇》被排到数组中间，导致「反代 DS 是中间一篇」。改为复制一份按 date 升序做稳定排序（同日篇目保持 posts 内顺序）再取前后篇。现在的链：写在开篇（11-25）→ 远程控制 DSH（11-25）→ 反代 DS（12-04）。
+
+缓存：app.js 与 style.css 都改，三页 ?v 升 20261207a。

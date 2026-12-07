@@ -731,6 +731,17 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 }
 .grp-inner a:hover { color: var(--text); }
 .drawer-empty { font-size: 13px; color: var(--text-mute); padding: 8px 0; }
+/* 工具目录：一枚扳手图标（无文字），点击跳到远程控制 DSH 的固定部署页 */
+.drawer-sec-tool { margin-bottom: 24px; }
+.drawer-tool-h { display: flex; margin: 0; }
+.tool-link {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 46px; height: 46px; border-radius: 15px;
+  color: var(--text); text-decoration: none;
+  transition: opacity .18s, transform .18s;
+}
+.tool-link:hover { opacity: .68; transform: translateY(-1px); }
+.tool-link svg { width: 21px; height: 21px; display: block; }
 
 /* ============ 设置面板：短卡片 → 长卡片 detent ============ */
 .sheet {

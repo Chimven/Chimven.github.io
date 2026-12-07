@@ -155,6 +155,8 @@ const ICONS = {
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6h.09A1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>',
   info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v6"/><path d="M12 16.6v.2"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-7h5v7"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  wrench: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
   pin: '<svg class="pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/></svg>',
 }
 
@@ -172,9 +174,12 @@ function buildChrome() {
   document.body.appendChild(svg)
 
   // 悬浮按钮：左上集合 / 右上设置 / 右上关于
-  const menu = document.createElement('button')
+  // 文章页：左上角换成「返回集合页」的 < 形箭头（与关于页返回首页同构）；其它页仍是集合三横
+  const onPost = document.body.dataset.page === 'post'
+  const menu = document.createElement(onPost ? 'a' : 'button')
   menu.className = 'fab fab-menu liquid'; menu.id = 'fabMenu'
-  menu.setAttribute('aria-label', '集合'); menu.innerHTML = ICONS.menu
+  if (onPost) { menu.href = 'index.html'; menu.setAttribute('aria-label', '返回集合页'); menu.innerHTML = ICONS.back }
+  else { menu.setAttribute('aria-label', '集合'); menu.innerHTML = ICONS.menu }
   const settings = document.createElement('button')
   settings.className = 'fab fab-settings liquid'; settings.id = 'fabSettings'
   settings.setAttribute('aria-label', '设置'); settings.innerHTML = ICONS.gear
@@ -201,6 +206,9 @@ function buildChrome() {
     <section class="drawer-sec">
       <h4>标签</h4>
       <div id="drawerByTag"></div>
+    </section>
+    <section class="drawer-sec drawer-sec-tool">
+      <h4 class="drawer-tool-h" aria-label="工具"><a class="tool-link liquid" href="https://chimven.github.io/chimven-dsh-remote/" target="_blank" rel="noopener noreferrer" aria-label="工具：远程控制 DeepSeek Harness" title="远程控制 DeepSeek Harness">${ICONS.wrench}</a></h4>
     </section>`
   document.body.append(bd, drawer)
 
@@ -304,7 +312,9 @@ function initDrawer() {
   if (!drawer || !bd) return
   const open = () => { drawer.classList.add('show'); bd.classList.add('show'); syncOverlayLock() }
   const close = () => { drawer.classList.remove('show'); bd.classList.remove('show'); syncOverlayLock() }
-  $('#fabMenu')?.addEventListener('click', open)
+  // 文章页的 #fabMenu 是返回链接（a），不再兼作抽屉开关；右滑开抽屉手势在所有页保留
+  const menuBtn = $('#fabMenu')
+  if (menuBtn && menuBtn.tagName === 'BUTTON') menuBtn.addEventListener('click', open)
   bd.addEventListener('click', close)
 
   let sx = null, sy = null
@@ -470,8 +480,12 @@ function renderPost(data) {
     return
   }
   document.title = `${post.title} · ${data.site?.title || '博客'}`
-  // posts 已按「置顶优先 + 日期倒序」排好，索引小的是更靠前的文章
-  const prev = posts[idx - 1], next = posts[idx + 1]
+  // 上下篇按发布时间正序排列（置顶不参与）：写在开篇 → 远程控制 DSH → 反代 DeepSeek 网页版。
+  // loadData 的排序是「置顶优先 + 日期倒序」，直接取前后索引会把置顶文章当成中间篇，
+  // 所以复制一份按 date 升序排（Array.sort 稳定，同日篇目保持 posts 内顺序）
+  const chrono = [...posts].sort((a, b) => String(a.date).localeCompare(String(b.date)))
+  const ci = chrono.findIndex((p) => p.slug === slug)
+  const prev = chrono[ci - 1], next = chrono[ci + 1]
   root.innerHTML = `
     <header class="article-head fade-in">
       <a class="title-link" href="index.html" aria-label="返回文章列表"><h1>${esc(post.title)}</h1></a>

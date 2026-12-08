@@ -1854,3 +1854,9 @@ M.Chinven@outlook.com
 - 验证（CDP 自建 WebSocket 客户端，新 chrome profile 免启发式缓存，7 例全过）：fresh→[0.8,1.5,0.1,1]「1.0×」/ [4.8,12,0.1,7.2]「默认」无 --measure；存量 s+w→0.9×/880px、m+n→1.0×/600px、l+d→1.1×/宽度清空；拖 1.3/10.5→1.3×/1050px + localStorage '1.3'/'10.5'；越界 9/3 钳到 1.5×/480px；键盘 → 1→1.1（0.1 步进）；跨页：about 1.4→prose 22.4px 且宽度不落内联、index 只落 --fs、移动端 390px 宽度行 display:none。
 - 坑补记：python http.server 不发 Cache-Control，改 app.js 不换 ?v 会被 Chrome 启发式缓存坑（读到旧代码的 880.0000000000001px），本地 CDP 测试必须新 user-data-dir。
 
+## 2026-12-08 21:0x — 滑块行尾加重置按钮（m13328）
+
+- assets/app.js：ICONS 增 reset（逆时针旋转箭头）；markup 两个滑块行改 slider-head-r（值 + button#sizeReset/#widthReset，data-icon="reset"），buildChrome 注入图标；initSettings 点击 applySize(null)/applyWidth(null) 再 syncSettingsUI()；syncSettingsUI 按 sz/wd != null 切 .show，默认态隐藏。
+- assets/style.css 新增 .slider-head-r/.slider-reset（22px 液态灰钮，hover 变 accent，.show 才显示；按钮在 inline-flex 父内被 blockify 成 flex 属规范行为）。
+- 行为验证（CDP 5 例 + 截屏目检）：fresh 两钮隐藏；size 1.3→钮显示→点击后 blog-size 清除、--fs 回 1、thumb 回 1、钮隐藏；post 页 9.5→950px→点击后 --measure 移除、blog-width 清除、thumb 7.2；about 页宽度行整体隐藏；重载后仍默认态。三页 ?v 20261208b → 20261208c。
+

@@ -114,12 +114,32 @@ async function loadData() {
 
 /* ---------- 偏好 ---------- */
 const THEME_KEY = 'blog-theme', SIZE_KEY = 'blog-size', MOTION_KEY = 'blog-motion', WIDTH_KEY = 'blog-width'
-const SIZES = { s: 0.93, m: 1, l: 1.1 }
-// 文章页正文宽度（仅电脑端可调）：窄/默认/宽 —— 默认不写内联，交给 CSS 响应式值
-const WIDTHS = { n: 'min(600px, 100%)', w: 'min(880px, 100%)' }
-// 字号/宽度改用滑块后：档位键 ↔ 滑块索引(0/1/2) ↔ 档位名（存量 s/m/l、n/d/w 偏好无缝沿用）
-const SIZE_STEPS = ['s', 'm', 'l'], SIZE_LABELS = { s: '小', m: '默认', l: '大' }
-const WIDTH_STEPS = ['n', 'd', 'w'], WIDTH_LABELS = { n: '窄', d: '默认', w: '宽' }
+// 字号/宽度滑块：连续取值，0.1 步进；上下限比原三档胶囊（0.93/1/1.1、600/720/880px）放宽
+// 正文字号：--fs 倍率 0.8–1.5（0.8/0.9/…/1.5 共 8 个 0.1 采样节点）
+const SIZE_MIN = 0.8, SIZE_MAX = 1.5
+// 正文宽度（仅电脑端可调）：滑块值 = 像素/100，0.1 步进 = 10px 一档，4.8–12.0 → 480–1200px
+const WIDTH_MIN = 4.8, WIDTH_MAX = 12
+// 默认档位：720px 等效位置。未存偏好时不落内联，沿用 CSS 响应式值（--measure 720/760/820px）
+const WIDTH_DEFAULT = 7.2
+// 原三档胶囊的存量偏好迁移：s/m/l → 倍率，n/w → 宽度值（d → 默认档，直接清除）
+const LEGACY_SIZE = { s: 0.93, m: 1, l: 1.1 }
+const LEGACY_WIDTH = { n: 6.0, w: 8.8 }
+const f1 = (n) => String(Math.round(n * 10) / 10)
+const clampSize = (v) => Math.min(SIZE_MAX, Math.max(SIZE_MIN, v))
+const clampWidth = (v) => Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, v))
+// 读偏好时把旧字母档迁成 0.1 节点数值；无偏好/默认档返回 null
+function normSize(raw) {
+  if (raw == null || raw === '') return null
+  if (raw in LEGACY_SIZE) return LEGACY_SIZE[raw]
+  const n = parseFloat(raw)
+  return isFinite(n) ? clampSize(n) : null
+}
+function normWidth(raw) {
+  if (raw == null || raw === '' || raw === 'd') return null
+  if (raw in LEGACY_WIDTH) return LEGACY_WIDTH[raw]
+  const n = parseFloat(raw)
+  return isFinite(n) ? clampWidth(n) : null
+}
 // resize 拖窗时 120Hz 每秒 120 次事件，每次都读 offset*/rect = 强制同步 layout；
 // rAF 合帧后每帧最多跑一次，视觉无差（同一帧内多次 resize 取最后一次即可）
 function rafThrottle(fn) { let raf = 0; return (...args) => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; fn(...args) }) } }
@@ -130,25 +150,32 @@ function applyTheme(v) {
   try { localStorage.setItem(THEME_KEY, v) } catch (e) {}
 }
 function applySize(v) {
-  document.documentElement.style.setProperty('--fs', String(SIZES[v] || 1))
-  try { localStorage.setItem(SIZE_KEY, v) } catch (e) {}
+  const n = normSize(v)
+  document.documentElement.style.setProperty('--fs', f1(n == null ? 1 : n))
+  try {
+    if (n == null) localStorage.removeItem(SIZE_KEY)
+    else localStorage.setItem(SIZE_KEY, f1(n))
+  } catch (e) {}
 }
 function applyMotion(on) {
   document.body.classList.toggle('motion-off', !on)
   try { localStorage.setItem(MOTION_KEY, on ? '1' : '0') } catch (e) {}
 }
 function applyWidth(v) {
-  if (!WIDTHS[v]) v = 'd'
+  const n = normWidth(v)
   // 只作用于文章页：改 :root 的 --measure 会连带首页封面/关于页布局，故非文章页不落样式
   if (document.body.dataset.page === 'post') {
-    if (v === 'd') document.documentElement.style.removeProperty('--measure')
-    else document.documentElement.style.setProperty('--measure', WIDTHS[v])
+    if (n == null) document.documentElement.style.removeProperty('--measure')
+    else document.documentElement.style.setProperty('--measure', Math.round(n * 100) + 'px')
   }
-  try { localStorage.setItem(WIDTH_KEY, v) } catch (e) {}
+  try {
+    if (n == null) localStorage.removeItem(WIDTH_KEY)
+    else localStorage.setItem(WIDTH_KEY, f1(n))
+  } catch (e) {}
 }
 function initPrefs() {
-  let s = 'm', on = true, w = 'd'
-  try { s = localStorage.getItem(SIZE_KEY) || 'm'; on = localStorage.getItem(MOTION_KEY) !== '0'; w = localStorage.getItem(WIDTH_KEY) || 'd' } catch (e) {}
+  let s = null, on = true, w = null
+  try { s = normSize(localStorage.getItem(SIZE_KEY)); on = localStorage.getItem(MOTION_KEY) !== '0'; w = normWidth(localStorage.getItem(WIDTH_KEY)) } catch (e) {}
   applySize(s); applyMotion(on); applyWidth(w)
 }
 
@@ -243,8 +270,8 @@ function buildChrome() {
             <span class="slider-val" id="sizeVal">默认</span>
           </div>
           <div class="slider-body">
-            <input type="range" class="sl" id="sizeSlider" min="0" max="2" step="1" value="1" aria-label="正文字号">
-            <div class="slider-scale" aria-hidden="true"><span>小</span><span>大</span></div>
+            <input type="range" class="sl" id="sizeSlider" min="0.8" max="1.5" step="0.1" value="1" aria-label="正文字号">
+            <div class="slider-scale" aria-hidden="true"><span>0.8×</span><span>1.5×</span></div>
           </div>
         </div>
         <div class="setting-row slider-row desktop-only">
@@ -253,8 +280,8 @@ function buildChrome() {
             <span class="slider-val" id="widthVal">默认</span>
           </div>
           <div class="slider-body">
-            <input type="range" class="sl" id="widthSlider" min="0" max="2" step="1" value="1" aria-label="正文宽度">
-            <div class="slider-scale" aria-hidden="true"><span>窄</span><span>宽</span></div>
+            <input type="range" class="sl" id="widthSlider" min="4.8" max="12" step="0.1" value="7.2" aria-label="正文宽度">
+            <div class="slider-scale" aria-hidden="true"><span>480px</span><span>1200px</span></div>
           </div>
         </div>
         <div class="setting-row">
@@ -423,14 +450,15 @@ function initSettings() {
   $$('#pillTheme .pill').forEach((b) => b.addEventListener('click', () => {
     applyTheme(b.dataset.v); syncSettingsUI()
   }))
-  // 字号/宽度滑块：原生 range（键盘方向键/触摸都能用），索引 0/1/2 ↔ s/m/l、n/d/w
-  const bindSlider = (id, steps, apply) => {
+  // 字号/宽度滑块：原生 range（键盘方向键/触摸都能用），连续 0.1 步进真值驱动
+  const bindSlider = (id, apply) => {
     const el = document.getElementById(id)
     if (!el) return
-    el.addEventListener('input', () => { apply(steps[+el.value] || steps[1]); syncSettingsUI() })
+    // 连续取值：value 即真值，直接交给 apply（apply 内部再做规整/落库）
+    el.addEventListener('input', () => { apply(el.value); syncSettingsUI() })
   }
-  bindSlider('sizeSlider', SIZE_STEPS, applySize)
-  bindSlider('widthSlider', WIDTH_STEPS, applyWidth)
+  bindSlider('sizeSlider', applySize)
+  bindSlider('widthSlider', applyWidth)
   const sw = $('#switchMotion')
   sw?.addEventListener('click', () => {
     let on = true
@@ -457,23 +485,28 @@ function moveThumb(groupId, value) {
 }
 
 // 滑块回填：进度变量 --p 同时驱动滑块位置与轨道填充终点（填充到滑块前缘，两端无残段）
-function syncSlider(id, steps, labels, valId, v) {
+// 连续滑块：v 为真实值，--p 按 [min,max] 归一化；范围外收敛到端点
+function syncSlider(id, min, max, valId, v, fmt) {
   const el = document.getElementById(id)
   if (!el) return
-  let i = steps.indexOf(v); if (i < 0) i = 1
-  el.value = String(i)
-  el.style.setProperty('--p', String(i / (steps.length - 1)))
-  el.setAttribute('aria-valuetext', labels[steps[i]])
+  const n = Math.min(max, Math.max(min, v))
+  el.value = String(n)
+  el.style.setProperty('--p', String((n - min) / (max - min)))
+  const text = fmt(n)
+  el.setAttribute('aria-valuetext', text)
   const lab = document.getElementById(valId)
-  if (lab) lab.textContent = labels[steps[i]]
+  if (lab) lab.textContent = text
 }
+const fmtSize = (n) => n.toFixed(1) + '×'
+const fmtWidth = (n) => Math.round(n * 100) + 'px'
 function syncSettingsUI() {
   const st = document.documentElement.dataset.theme || 'auto'
   $$('#pillTheme .pill').forEach((b) => b.classList.toggle('on', b.dataset.v === st))
-  let sz = 'm', on = true, wd = 'd'
-  try { sz = localStorage.getItem(SIZE_KEY) || 'm'; on = localStorage.getItem(MOTION_KEY) !== '0'; wd = localStorage.getItem(WIDTH_KEY) || 'd' } catch (e) {}
-  syncSlider('sizeSlider', SIZE_STEPS, SIZE_LABELS, 'sizeVal', sz)
-  syncSlider('widthSlider', WIDTH_STEPS, WIDTH_LABELS, 'widthVal', wd)
+  let sz = null, on = true, wd = null
+  try { sz = normSize(localStorage.getItem(SIZE_KEY)); on = localStorage.getItem(MOTION_KEY) !== '0'; wd = normWidth(localStorage.getItem(WIDTH_KEY)) } catch (e) {}
+  syncSlider('sizeSlider', SIZE_MIN, SIZE_MAX, 'sizeVal', sz == null ? 1 : sz, fmtSize)
+  // 未存宽度偏好时停默认档位（720px 等效位置）并标「默认」；拖动后即落具体像素值
+  syncSlider('widthSlider', WIDTH_MIN, WIDTH_MAX, 'widthVal', wd == null ? WIDTH_DEFAULT : wd, wd == null ? () => '默认' : fmtWidth)
   $('#switchMotion')?.classList.toggle('on', on)
   // 主题滑块位移需在布局完成后读 offsetWidth，用 rAF 保证可读
   requestAnimationFrame(() => moveThumb('pillTheme', st))

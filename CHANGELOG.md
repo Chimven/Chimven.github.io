@@ -1845,3 +1845,12 @@ M.Chinven@outlook.com
 - **修复**：用本机 GCM 凭据里的 GitHub token 调 POST /repos/Chimven/Chimven.github.io/pages/builds 触发新构建（queued → building → built，生效时间 2026-12-08T05:30:45GMT）。
 - **验证（线上 headless dump-dom）**：index.html 引用 ?v=20261208a；live DOM slider-row×2、input[type=range]×2、sizeSlider/widthSlider 各 1、data-size 旧胶囊 0、pill-group 仅剩主题一处；live app.js 含 sizeSlider×3 / widthSlider×3；console 错误 0。
 - **坑补记**：① GitHub Pages legacy 构建偶发卡 building 十余小时，push 新提交不会自动重新触发（build 队列被卡住），需手动 POST pages/builds 或在仓库 Settings→Pages 重新 deploy；② 查 GitHub API 的 token 需从 CredEnumerateW('git:*') 取——正确 x64 CREDENTIALW 偏移：CredentialBlobSize@+32、CredentialBlob 指针@+40、UserName@+72（12-08 01:5x 的 push 脚本把这两个偏移写反，导致 token 取空、API 401，修正偏移即通）。
+## 2026-12-08 18:5x — 设置滑块扩上下限 + 0.1 采样节点连续化（m13077）
+
+- 需求（m13077）：「滑动条增加上限降低下限，并且以0.1为采样节点滑动」——字号滑块从三档胶囊改为连续 range，下限 0.8×上限 1.5×；宽度滑块下限 480px 上限 1200px。
+- assets/app.js：新增 SIZE_MIN=0.8 / SIZE_MAX=1.5（--fs 倍率）、WIDTH_MIN=4.8 / WIDTH_MAX=12（滑块值 = 像素/100，0.1 节点 = 10px）、WIDTH_DEFAULT=7.2（默认档对应原 d 档 720px 中间值，未存偏好不落 --measure 内联、继续用 CSS 响应式值）；LEGACY_SIZE{s:0.93,m:1,l:1.1} / LEGACY_WIDTH{n:6.0,w:8.8} 读时自动迁移存量字母档（d 与空值→默认档）；applySize/applyWidth 改数值轨（null→removeItem），applyWidth 仍仅 data-page==='post' 时落 --measure 且 Math.round 取整像素；bindSlider 去掉 steps 参数改 input 事件直传 el.value；syncSlider 改 (id,min,max,valId,v,fmt) 按 (v-min)/(max-min) 归一化回填 --p，标签 fmtSize=n.toFixed(1)+'×' / fmtWidth=Math.round(n*100)+'px'，未存宽度偏好时停 7.2 标「默认」。markup：sizeSlider min=0.8 max=1.5 step=0.1 value=1（标尺 0.8×/1.5×）、widthSlider min=4.8 max=12 step=0.1 value=7.2（标尺 480px/1200px，行仍 desktop-only 移动端隐藏）。
+- assets/style.css：滑块样式块（.slider-row/.slider-head/.slider-val/input.sl 的 --p 归一化渲染与 ::-webkit-/-moz-range-*、.slider-scale）与档位数无关，连续化后零改动。
+- 三页 ?v 20261208a → 20261208b。
+- 验证（CDP 自建 WebSocket 客户端，新 chrome profile 免启发式缓存，7 例全过）：fresh→[0.8,1.5,0.1,1]「1.0×」/ [4.8,12,0.1,7.2]「默认」无 --measure；存量 s+w→0.9×/880px、m+n→1.0×/600px、l+d→1.1×/宽度清空；拖 1.3/10.5→1.3×/1050px + localStorage '1.3'/'10.5'；越界 9/3 钳到 1.5×/480px；键盘 → 1→1.1（0.1 步进）；跨页：about 1.4→prose 22.4px 且宽度不落内联、index 只落 --fs、移动端 390px 宽度行 display:none。
+- 坑补记：python http.server 不发 Cache-Control，改 app.js 不换 ?v 会被 Chrome 启发式缓存坑（读到旧代码的 880.0000000000001px），本地 CDP 测试必须新 user-data-dir。
+

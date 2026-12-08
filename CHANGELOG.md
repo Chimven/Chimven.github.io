@@ -1860,3 +1860,13 @@ M.Chinven@outlook.com
 - assets/style.css 新增 .slider-head-r/.slider-reset（22px 液态灰钮，hover 变 accent，.show 才显示；按钮在 inline-flex 父内被 blockify 成 flex 属规范行为）。
 - 行为验证（CDP 5 例 + 截屏目检）：fresh 两钮隐藏；size 1.3→钮显示→点击后 blog-size 清除、--fs 回 1、thumb 回 1、钮隐藏；post 页 9.5→950px→点击后 --measure 移除、blog-width 清除、thumb 7.2；about 页宽度行整体隐藏；重载后仍默认态。三页 ?v 20261208b → 20261208c。
 
+
+## 2026-12-09 01:4x — 重置钮去灰底 + 桌面首页文字区收窄（m13504）
+
+- 需求（m13504）：「1.重置按钮不要灰色底，2.电脑端博客首页显示文字区域窄一点」。
+- assets/style.css:891-902：.slider-reset 原 background:rgba(127,127,127,.12) 灰色底改为 background:transparent + border:1px solid var(--text-mute) 细环（color 仍 var(--text-mute)，22px 圆钮不变）；.slider-reset:hover 加 border-color:var(--accent) —— 环色hover即变（transition 已含 background/color）。
+- assets/style.css:954-960（@media (min-width:1024px) 块内）：新增 body[data-page="home"] { --measure: 700px; } — 桌面首页 .wrap 820→700px；about 760px 与 post 页 --measure（宽度滑块 480-1200px）均不动；封面标题 .title-x 与 .greeting 是 position:fixed 不占 .wrap 宽度，故收窄只作用于文章简录文字区（index.html:45 的 main .wrap）。
+- 三页 ?v 20261208c → 20261209a（index.html:15 style.css / :55 app.js、post.html、about.html）。
+- 验证（CDP 自建 WebSocket 客户端，Emulation 1280x900，新 chrome profile chr-nk，http.server 8394 + chrome 9225）：桌面首页 .wrap=700px 且 documentElement --measure 仍 820px（home 覆盖生效）；重置钮 computed background rgba(0,0,0,0)、border 1px solid rgb(156,149,136)（--text-mute）、radius 50%、.show 显示正常；about .wrap=760px；post.html?slug=deepseek-web-bridge .wrap=1020px / .prose=924px（宽度不受首页改动影响）。
+- 已排除的疑点：post.html 无 ?slug= 时「没有找到这篇文章。」错误态 .wrap 仅 262px —— 根因是 .wrap 在 flex 父内配 margin:0 auto 触发 fit-content 宽（错误文本短），文章正常渲染时内容宽触发 max-width 上限显示 1020px；属既有错误态外观，非本次改动引入（app.js:547 按 URLSearchParams.get('slug') 查 posts.json，不是 #hash）。
+- 坑补记：CDP /json/new?<url> 带 # fragment 会被丢弃，post 页测试必须用 post.html?slug=... 或 Page.navigate。

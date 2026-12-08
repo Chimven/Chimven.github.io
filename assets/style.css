@@ -890,14 +890,14 @@ input.sl::-moz-range-thumb {
 .slider-head-r { display: inline-flex; align-items: center; gap: 6px; }
 .slider-reset {
   display: none; width: 22px; height: 22px; padding: 0;
-  border: 0; border-radius: 50%;
-  background: rgba(127,127,127,.12); color: var(--text-mute);
+  border: 1px solid var(--text-mute); border-radius: 50%;
+  background: transparent; color: var(--text-mute);
   cursor: pointer; align-items: center; justify-content: center;
   transition: background .18s ease, color .18s ease, transform .18s cubic-bezier(.32,.72,0,1);
 }
 .slider-reset.show { display: inline-flex; }
 .slider-reset svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.slider-reset:hover { background: rgba(196,99,63,.16); color: var(--accent); }
+.slider-reset:hover { background: rgba(196,99,63,.16); border-color: var(--accent); color: var(--accent); }
 .slider-reset:active { transform: scale(.9); }
 .slider-reset:focus-visible { outline: 2px solid rgba(196,99,63,.4); outline-offset: 1px; }
 
@@ -954,6 +954,8 @@ body.motion-off *, body.motion-off *::before, body.motion-off *::after {
 @media (min-width: 1024px) {
   :root { --measure: 820px; }
   body[data-page="about"] { --measure: 760px; }
+  /* 电脑端首页文字区收窄：封面标题与文章简录共用 820px 太宽，首页单独收到 700px */
+  body[data-page="home"] { --measure: 700px; }
   .prose { font-size: calc(18.5px * var(--fs, 1)); }
 }
 @media print {

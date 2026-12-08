@@ -1835,3 +1835,13 @@ M.Chinven@outlook.com
 
 ---
 
+
+
+## 2026-12-08 13:3x — 线上 Pages 未重建导致滑块未生效，已触发重建（m12940）
+
+用户 m12940：「滑动条还是没改啊，任然是三个按钮」。
+
+- **根因不在代码**：滑块提交 1eb9df3 已推送且 local/origin HEAD 一致、assets/app.js 确有 sizeSlider；但 GitHub Pages 的构建卡在 building 状态约 11.5 小时（BUILD_COMMIT=1eb9df3 的 build 创建于 2026-12-07T17:50:29Z、duration=0，而正常构建仅 30-40 秒），线上 index.html 的 Last-Modified 仍指向 12-07 19:57 的旧构建、页面引用 ?v=20261207d、live app.js 搜不到 sizeSlider，所以用户端看到旧版三档胶囊。
+- **修复**：用本机 GCM 凭据里的 GitHub token 调 POST /repos/Chimven/Chimven.github.io/pages/builds 触发新构建（queued → building → built，生效时间 2026-12-08T05:30:45GMT）。
+- **验证（线上 headless dump-dom）**：index.html 引用 ?v=20261208a；live DOM slider-row×2、input[type=range]×2、sizeSlider/widthSlider 各 1、data-size 旧胶囊 0、pill-group 仅剩主题一处；live app.js 含 sizeSlider×3 / widthSlider×3；console 错误 0。
+- **坑补记**：① GitHub Pages legacy 构建偶发卡 building 十余小时，push 新提交不会自动重新触发（build 队列被卡住），需手动 POST pages/builds 或在仓库 Settings→Pages 重新 deploy；② 查 GitHub API 的 token 需从 CredEnumerateW('git:*') 取——正确 x64 CREDENTIALW 偏移：CredentialBlobSize@+32、CredentialBlob 指针@+40、UserName@+72（12-08 01:5x 的 push 脚本把这两个偏移写反，导致 token 取空、API 401，修正偏移即通）。

@@ -1870,3 +1870,15 @@ M.Chinven@outlook.com
 - 验证（CDP 自建 WebSocket 客户端，Emulation 1280x900，新 chrome profile chr-nk，http.server 8394 + chrome 9225）：桌面首页 .wrap=700px 且 documentElement --measure 仍 820px（home 覆盖生效）；重置钮 computed background rgba(0,0,0,0)、border 1px solid rgb(156,149,136)（--text-mute）、radius 50%、.show 显示正常；about .wrap=760px；post.html?slug=deepseek-web-bridge .wrap=1020px / .prose=924px（宽度不受首页改动影响）。
 - 已排除的疑点：post.html 无 ?slug= 时「没有找到这篇文章。」错误态 .wrap 仅 262px —— 根因是 .wrap 在 flex 父内配 margin:0 auto 触发 fit-content 宽（错误文本短），文章正常渲染时内容宽触发 max-width 上限显示 1020px；属既有错误态外观，非本次改动引入（app.js:547 按 URLSearchParams.get('slug') 查 posts.json，不是 #hash）。
 - 坑补记：CDP /json/new?<url> 带 # fragment 会被丢弃，post 页测试必须用 post.html?slug=... 或 Page.navigate。
+## 2026-12-09 12:4x — 首页列表态文字列真正收窄居中（m13715）
+
+- 需求（m13715）：「文字区域收窄的意思是文字往中间挪一些距离，我上次说文字区域窄一点，你好像没有改」。
+- 根因：m13504 只在桌面媒体查询加 body[data-page="home"]{--measure:700px}，但 assets/style.css:340 的 view-list 态把 .wrap 的 max-width 覆盖成 none、:342 .posts 也是 max-width:none + margin:0——封面态 main 不可见，收窄 --measure 对唯一可见的列表态毫无作用，用户看截图仍是通栏。
+- 改法（assets/style.css:340-344）：body[data-page="home"].view-list .wrap 改回 max-width:var(--measure)（桌面 700px / 移动 720px，--measure 一处改全局跟随）；同规则 .posts margin:0 → 0 auto。封面态 .posts 无独立 max-width（靠 .wrap）不变。
+- 影响面：封面标题 .title-x 与 .greeting 是 position:fixed，不占 .wrap；initHeroAnimation measure()（assets/app.js:711-723）只用 titleX.offsetLeft/offsetTop + innerWidth，与 .wrap 宽度无关，标题直角路径动画不受影响；post/about 页不受 home 覆盖影响。
+- 缓存：三页 ?v 20261209a → 20261209b（index.html:15/:55、post.html、about.html）。
+- 验证（CDP 自建 WebSocket 客户端，Emulation 1280×900，http.server 8395 + chrome 9227，新 profile chr-lx2）：首页 wheel 下切 view-list → body class=view-list、三张 .post-card、.wrap x=279 w=700 居中、card x=327 w=604（=700−2×48 gutter），console 错误 0；post.html?slug=deepseek-web-bridge 仍 --measure 820px、.wrap 820 / .prose 724（m13504 记录的 1020/924 是当次测量值，本次复测为 820/724，与根 --measure 一致）；about .wrap 760 居中。
+- 坑补记：node 20 无全局 WebSocket；CDP 客户端必须按 websocket FIN 位累加多帧消息（截图等大消息必分帧，单帧假设会让响应永久挂起）；node 脚本结尾必须 process.exit，否则 socket 句柄挂住事件循环，ops_bash 判超时 promote。
+
+---
+

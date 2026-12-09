@@ -337,9 +337,11 @@ body[data-page="home"].view-list main { opacity: 1; transform: none; pointer-eve
   transition: opacity .7s ease, transform .7s cubic-bezier(.32,.72,0,1), visibility 0s 0s; }
 /* 回封面瞬间：文章简录立即消失，不留淡出残影与标题错位 */
 body[data-page="home"].snap-back main { transition: none; opacity: 0; visibility: hidden; }
-body[data-page="home"].view-list .wrap { max-width: none; }
+/* 列表态文字列收窄居中：跟随 --measure（桌面 700px / 移动 720px），
+   之前 max-width:none 让 .posts 撑满整宽——收窄 --measure 对封面态以外毫无作用 */
+body[data-page="home"].view-list .wrap { max-width: var(--measure); }
 /* 标题独立在上，文章简录推到屏幕下半部 */
-body[data-page="home"].view-list .posts { max-width: none; margin: 0; padding-top: clamp(180px, 42vh, 420px); }
+body[data-page="home"].view-list .posts { max-width: none; margin: 0 auto; padding-top: clamp(180px, 42vh, 420px); }
 
 /* ============ 多语言问候：苹果发布会式 · 流动金光 ============ */
 /* 文字背后的柔光晕，随整体呼吸 */

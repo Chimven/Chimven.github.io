@@ -304,6 +304,10 @@ body.view-cover .site-title {
   transform: translateY(var(--cover-y, 0px));
   transition: transform .5s cubic-bezier(.4,0,.2,1) .2s;   /* 竖：后走、慢 */
 }
+/* 列表态（桌面）：标题左缘与文章列文字左缘对齐——X 位移沿用 .title-x 原有 .2s/.5s 编排 */
+body[data-page="home"].view-list .title-x {
+  transform: translateX(var(--col-shift, 0px));
+}
 /* 首屏：标题直接在封面位淡入，不走路径移动 */
 body.booting .title-x, body.booting .site-title { transition: none; }
 body.booting .site-title { opacity: 0; }
@@ -958,6 +962,10 @@ body.motion-off *, body.motion-off *::before, body.motion-off *::after {
   body[data-page="about"] { --measure: 760px; }
   /* 电脑端首页文字区收窄：封面标题与文章简录共用 820px 太宽，首页单独收到 700px */
   body[data-page="home"] { --measure: 700px; }
+  /* 列表态文字列比居中再左移 44px（稍偏左），标题共用同一坐标实现左缘对齐 */
+  /* 注意：transform 的百分比按元素自身宽解析，必须用 vw 视口单位；margin 的 50% 按包含块宽解析 */
+  body[data-page="home"] { --col-x: calc(50% - var(--measure) / 2 - 44px); --col-shift: calc(50vw - var(--measure) / 2 - 44px); }
+  body[data-page="home"].view-list .wrap { margin-left: var(--col-x); margin-right: auto; }
   .prose { font-size: calc(18.5px * var(--fs, 1)); }
 }
 @media print {

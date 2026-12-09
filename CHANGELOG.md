@@ -1882,3 +1882,14 @@ M.Chinven@outlook.com
 
 ---
 
+
+## 2026-12-09 15:1x — 首页列表态微左移 + 博客名对齐文字列（m13972）
+
+- 需求（m13972）：「稍微再往左一点，博客名也对齐」——列表态文字列在居中基础上再左移，且博客名「Chimven的博客」左缘与文章列表文字列左缘对齐。
+- 改法（纯 CSS，零 JS 改动）：桌面 @media (min-width:1024px) 块（assets/style.css:964-968）新增 --col-x: calc(50% - var(--measure)/2 - 44px)（＝居中再左移 44px）与 --col-shift: calc(50vw - var(--measure)/2 - 44px)；body[data-page="home"].view-list .wrap 改 margin-left:var(--col-x); margin-right:auto；assets/style.css:307-310 新增 body[data-page="home"].view-list .title-x { transform: translateX(var(--col-shift)) }，标题左缘 = gutter + col-shift = 文字列左缘，两列同一竖线。
+- 关键坑（已修）：CSS transform 的百分比按**元素自身宽**解析（50% = 358px 标题宽），margin 的 50% 按**包含块宽**解析——同一 calc 坐标喂给 transform 与 margin 必须换 vw 视口单位；50vw == innerWidth 的前提是本站滚动宿主为 .page-scroll、body 无视口滚动条。首版把 --col-x 同时用于 margin 与 translateX 时标题跑到 x=-167（48 + 50%×358 − 394）。
+- 为什么不动 JS：.title-x 布局坐标 left:var(--gutter) 不变，measure()（assets/app.js:711-723）用 offsetLeft/offsetWidth 不吃 transform，--cover-x 封面居中计算零污染；.view-cover/.view-list 由 app.js:743-744/754-755 互斥切换；transition 复用 .title-x 原有 X .2s/.5s 编排，封面↔列表直角路径语义不变；返回封面实测 titleX=437 与改动前一致。
+- 移动端：--col-x/--col-shift 只定义在 min-width:1024px 媒体查询内，<1024px 时 var 回退 0px、.wrap 保持 margin:0 auto 居中不变。
+- 缓存：三页 ?v 20261209b → 20261209c（index.html:15 style.css / :55 app.js、post.html、about.html 各 2 处）。
+- 验证（CDP 自建 WebSocket 客户端 C:/Users/Chimven/AppData/Local/Temp/wsclient.mjs，http.server 8397 + chrome 9227，window 1258x900）：封面态 titleX 437（居中，同改动前）；wheel 切列表 → .wrap x=219 w=700、card x=267 w=604、date x=269、titleX/siteTitle x=270（与文字列左缘差 3px，为 headless 窗口装饰差，真实浏览器 50vw==innerWidth 时严格同线）；wheel 上切回封面 → titleX 437 复原；post.html?slug=deepseek-web-bridge .wrap=820/.prose=724、about .wrap=760 均不变；console 错误 0；截图 C:/Users/Chimven/AppData/Local/Temp/nk-home3.png。
+

@@ -187,8 +187,6 @@ const ICONS = {
   home: '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-7h5v7"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
   pin: '<svg class="pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/></svg>',
-  // 滑块行尾的重置按钮（逆时针旋转箭头）：清掉该项偏好回到默认
-  reset: '<svg viewBox="0 0 24 24"><path d="M3.2 12a8.8 8.8 0 1 0 2.5-6.1L3.2 8.6"/><path d="M3.2 3.4v5.2h5.2"/></svg>',
 }
 
 function buildChrome() {
@@ -268,10 +266,9 @@ function buildChrome() {
         </div>
         <div class="setting-row slider-row">
           <div class="slider-head">
-            <span>正文字号</span>
+            <button class="slider-label" type="button" id="sizeLabel" aria-label="重置正文字号" title="恢复默认">正文字号</button>
             <span class="slider-head-r">
-              <span class="slider-val" id="sizeVal">默认</span>
-              <button class="slider-reset" type="button" id="sizeReset" aria-label="重置正文字号" title="恢复默认" data-icon="reset"></button>
+              <button class="slider-val" type="button" id="sizeVal" aria-label="重置正文字号" title="恢复默认">默认</button>
             </span>
           </div>
           <div class="slider-body">
@@ -281,10 +278,9 @@ function buildChrome() {
         </div>
         <div class="setting-row slider-row desktop-only">
           <div class="slider-head">
-            <span>正文宽度<span class="row-note">仅电脑端</span></span>
+            <button class="slider-label" type="button" id="widthLabel" aria-label="重置正文宽度" title="恢复默认">正文宽度<span class="row-note">仅电脑端</span></button>
             <span class="slider-head-r">
-              <span class="slider-val" id="widthVal">默认</span>
-              <button class="slider-reset" type="button" id="widthReset" aria-label="重置正文宽度" title="恢复默认" data-icon="reset"></button>
+              <button class="slider-val" type="button" id="widthVal" aria-label="重置正文宽度" title="恢复默认">默认</button>
             </span>
           </div>
           <div class="slider-body">
@@ -299,7 +295,6 @@ function buildChrome() {
       </div>
     </div>`
   document.body.append(sheet)
-  $$('.slider-reset[data-icon]').forEach((b) => { b.innerHTML = ICONS[b.dataset.icon] || '' })
   syncSettingsUI()
 }
 
@@ -468,9 +463,10 @@ function initSettings() {
   }
   bindSlider('sizeSlider', applySize)
   bindSlider('widthSlider', applyWidth)
-  // 行尾重置：清掉该项偏好，回到默认（--fs=1 / --measure 交给 CSS 响应式值）
-  $('#sizeReset')?.addEventListener('click', () => { applySize(null); syncSettingsUI() })
-  $('#widthReset')?.addEventListener('click', () => { applyWidth(null); syncSettingsUI() })
+  // 行首标题文字与行尾数值文字同为重置入口：点击后清掉该项偏好，回到默认（--fs=1 / --measure 交给 CSS 响应式值）
+  const bindReset = (apply, ids) => ids.forEach((id) => $(id)?.addEventListener('click', () => { apply(null); syncSettingsUI() }))
+  bindReset(applySize, ['#sizeLabel', '#sizeVal'])
+  bindReset(applyWidth, ['#widthLabel', '#widthVal'])
   const sw = $('#switchMotion')
   sw?.addEventListener('click', () => {
     let on = true
@@ -519,9 +515,9 @@ function syncSettingsUI() {
   syncSlider('sizeSlider', SIZE_MIN, SIZE_MAX, 'sizeVal', sz == null ? 1 : sz, fmtSize)
   // 未存宽度偏好时停默认档位（720px 等效位置）并标「默认」；拖动后即落具体像素值
   syncSlider('widthSlider', WIDTH_MIN, WIDTH_MAX, 'widthVal', wd == null ? WIDTH_DEFAULT : wd, wd == null ? () => '默认' : fmtWidth)
-  // 只在存了自定义偏好时显示行尾重置按钮（默认态无可重置）
-  $('#sizeReset')?.classList.toggle('show', sz != null)
-  $('#widthReset')?.classList.toggle('show', wd != null)
+  // 行首/行尾文字只在存了自定义偏好时可点（默认态无可重置，纯文字无可点样式）
+  for (const s of ['#sizeLabel', '#sizeVal']) { const el = $(s); if (el) el.classList.toggle('show', sz != null) }
+  for (const s of ['#widthLabel', '#widthVal']) { const el = $(s); if (el) el.classList.toggle('show', wd != null) }
   $('#switchMotion')?.classList.toggle('on', on)
   // 主题滑块位移需在布局完成后读 offsetWidth，用 rAF 保证可读
   requestAnimationFrame(() => moveThumb('pillTheme', st))

@@ -1893,3 +1893,25 @@ M.Chinven@outlook.com
 - 缓存：三页 ?v 20261209b → 20261209c（index.html:15 style.css / :55 app.js、post.html、about.html 各 2 处）。
 - 验证（CDP 自建 WebSocket 客户端 C:/Users/Chimven/AppData/Local/Temp/wsclient.mjs，http.server 8397 + chrome 9227，window 1258x900）：封面态 titleX 437（居中，同改动前）；wheel 切列表 → .wrap x=219 w=700、card x=267 w=604、date x=269、titleX/siteTitle x=270（与文字列左缘差 3px，为 headless 窗口装饰差，真实浏览器 50vw==innerWidth 时严格同线）；wheel 上切回封面 → titleX 437 复原；post.html?slug=deepseek-web-bridge .wrap=820/.prose=724、about .wrap=760 均不变；console 错误 0；截图 C:/Users/Chimven/AppData/Local/Temp/nk-home3.png。
 
+---
+
+## 2026-12-09 18:0x — 重置交互改造：删除重置按钮，改为点击文字重置（m14138）
+
+### 需求
+用户：「重置按钮删了吧换成点击按钮左边的文字重置」。设置面板两个滑块行（正文字号 / 正文宽度）行尾的圆形重置按钮去掉，改为点击行内的文字即重置该滑块。歧义决策：「按钮左边的文字」按相邻读取覆盖两种解释——行首标题文字与行尾数值文字都绑重置，同一动作无冲突，用户无论点标题还是数值都恢复默认。
+
+### 实现
+- 标记（assets/app.js:267-290）：两个 slider-reset button 删除；行首标签 span 改 button.slider-label#sizeLabel/#widthLabel（aria-label 重置正文字号/重置正文宽度、title 恢复默认）；行尾数值改 button.slider-val#sizeVal/#widthVal（初始文字「默认」/「1.0×」）。
+- assets/app.js:302 删 slider-reset[data-icon] 图标注入行（无按钮可注入）；ICONS 删 reset 条目（原逆时针箭头 svg）。
+- 绑定（assets/app.js:466-469）：const bindReset = (apply, ids) => ids.forEach((id) => $(id)?.addEventListener("click", () => { apply(null); syncSettingsUI() }))；bindReset(applySize, ["#sizeLabel","#sizeVal"])；bindReset(applyWidth, ["#widthLabel","#widthVal"])。applySize(null)/applyWidth(null) 幂等（app.js:152-175：removeItem + --fs=1/移除 --measure）。
+- 状态管理（assets/app.js:518-520）：默认态文字为纯文字（cursor:default）；存了自定义偏好时 #sizeLabel/#sizeVal/#widthLabel/#widthVal 加 .show（cursor:pointer + hover 下划线），给可点性以视觉线索。
+- 样式（assets/style.css:850 区块 + 原 897-908 区块重写）：.slider-label/.slider-val 抹平按钮壳（appearance:none/background:none/border:0/padding:0/font:inherit/cursor:default/border-radius:4px），.slider-val 保留 12.5px 600 accent；原 .slider-head-r/.slider-reset 7 条规则换成 .show cursor:pointer / :hover accent+underline text-underline-offset:3px / :active opacity:.55 / :focus-visible 2px 焦点环。
+- 缓存：6 处 ?v 20261209d → 20261209e（index.html:15/:55、post.html:11/:56、about.html:11/:40）。
+
+### 踩坑（关键，必须记住）
+- boot() 是 async 函数，抛错后变成 unhandledrejection，window 的 "error" 监听抓不到——首页症状是 body 卡 "view-cover booting"、posts 不渲染、设置按钮点了没反应，但 console 干净。诊断必须同时挂 "unhandledrejection" 监听才能拿到栈。
+- 真错：TypeError: Cannot read properties of undefined (reading '#sizeVal') at syncSettingsUI (app.js:519:3) at buildChrome (:298) at boot (:937)。反直觉点：该行 ["#sizeLabel","#sizeVal"].forEach((s) => $(s)?.classList.toggle("show", sz != null)) 语义完全正常，插桩版（try/catch 包裹）同语句不抛、逐项打印 found:true；疑似 V8 对该写法在本代码位置的异常归因有怪点。修复：改成 for 循环（const el = $(s); if (el) ...）即稳定。教训：CDP 栈的行号指向的语句可能因「插桩即改变行为」而误导，怀疑栈时要先用行为验证（同语句换写法 A/B）。
+
+### 验证
+- 本地（http.server 8401 + chrome 9228，nk-verify5.mjs）：首页开 sheet（true）；slider-reset 计数 0；#sizeLabel/#widthLabel/#sizeVal/#widthVal 均 BUTTON；headSvgs 0；默认态 className 无 show；设正文字号 1.3 → --fs=1.3、localStorage blog-size=1.3、文字 .show、数值 1.3×；点 #sizeLabel → --fs=1、ls=null、show 移除、滑块回 1；宽度同链路（set 9.5 → 950px，点 #widthVal → 默认、滑块回 7.2）；post 页 set 5.2 → --measure=520px、.wrap 523px，点 label → measure 移除、ls null；console/errs 全 0。桌面截图 nk-sheet5.png/nk-post5.png。
+- 移动端 390x844（nk-mob5.mjs）：sheet 正常开启、errs 0、正文宽度行 desktop-only 正确隐藏、滑块行结构正常；截图 nk-mob5.png。

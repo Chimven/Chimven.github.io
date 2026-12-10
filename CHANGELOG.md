@@ -1915,3 +1915,29 @@ M.Chinven@outlook.com
 ### 验证
 - 本地（http.server 8401 + chrome 9228，nk-verify5.mjs）：首页开 sheet（true）；slider-reset 计数 0；#sizeLabel/#widthLabel/#sizeVal/#widthVal 均 BUTTON；headSvgs 0；默认态 className 无 show；设正文字号 1.3 → --fs=1.3、localStorage blog-size=1.3、文字 .show、数值 1.3×；点 #sizeLabel → --fs=1、ls=null、show 移除、滑块回 1；宽度同链路（set 9.5 → 950px，点 #widthVal → 默认、滑块回 7.2）；post 页 set 5.2 → --measure=520px、.wrap 523px，点 label → measure 移除、ls null；console/errs 全 0。桌面截图 nk-sheet5.png/nk-post5.png。
 - 移动端 390x844（nk-mob5.mjs）：sheet 正常开启、errs 0、正文宽度行 desktop-only 正确隐藏、滑块行结构正常；截图 nk-mob5.png。
+
+
+---
+
+## 2026-12-10 19:1x — 远程控制文章同步更新：三条连接路径（m14578）
+
+### 需求
+用户：「博客对应文章也做出合理修改吧，仔细阅读md文件」。背景：远程连接dsh 仓库当日推送 11ea560（局域网直连 + WebRTC P2P）与 cd26f84（术语 隧道→公网连接）后，博客文章《远程控制你的 DeepSeek Harness》（posts.json slug=dsh-remote-control）仍停留在旧版描述（只有公网隧道一条路、手动输 6 位配对码、无局域网/P2P），需按仓库最新 README.zh-CN.md / INSTALL.md / docs/ARCHITECTURE.md 更新。
+
+### 实现（仅改 posts.json 该文 content + excerpt，3267→4343 字符，未动代码/样式/其余文章）
+- 「这是什么」自动启动列表扩为 5 步：内嵌网关（仅回环）→ 局域网 HTTPS 直连（自签证书，37892）→ 配对后尝试 WebRTC P2P → 公网隧道兜底 → 自托管网页；新增三路径优先级代码块图（① 同 WiFi HTTPS 自签 ② P2P DataChannel ③ 公网连接），点明「三条路径承载同一套加密信封，切换只影响速度」。
+- 环境要求拆分：外出联网才需要公网；P2P 需 UDP 出站（家用宽带/手机热点；校园网/企业网/公共 WiFi 自动回退只降速）。
+- crypto.subtle 注意段落重写：插件自动生成含局域网 IP SAN 的自签证书，同 WiFi 优先直连；手机首次需信任一次证书，未信任自动回退公网隧道。
+- 配对与使用重写：二维码只含电脑地址 + PC 公钥，不含配对码；手机页面自动向网关获取一次性配对凭证，无需手动输入；无法扫码可在「电脑地址」输入框填地址；补 dsh 侧栏「远程连接」面板说明（二维码/电脑地址一键复制/局域网地址/状态灯/公网连接开关，局域网与 P2P 不受该开关影响）与状态灯四态（已直联/已连接/重连中/电脑离线）。
+- 常用配置补 lanEnabled（默认 true）/lanPort（默认 37892）/pagesUrl。
+- FAQ：① 改「手机打不开/连不上」按同不同 WiFi 分流；② 更名「公网连接反复断开」；新增 ③「P2P 直连用不了」；④ 端口占用补 37892；⑥ 补「在家压根不需要公网」。
+- excerpt 改为含三条通路的一句话。文章日期/tag/pinned 均未动（保持用户此前设定的 2026-11-25）。
+
+### 踩坑
+- 本地起 http.server 时 DSH 自带 Python 路径猜错（该 python.exe 不存在）；bash PATH 里的 WindowsApps Python 3.14.5 可用。
+- pwsh 不在 bash PATH（本会话环境已变更），要用 DSH 的 pwsh 工具跑 PowerShell。
+- wsclient.mjs 的 wsConnect 只有 send 无事件订阅，console 报错收集须用 Page.addScriptToEvaluateOnNewDocument 劫持 window error/unhandledrejection/console.error 再 Runtime.evaluate 读。
+
+### 验证
+- 本地（http.server 8402 + chrome 9229，nk-post6.mjs）：post.html?slug=dsh-remote-control errs []；pre 块 5（路径图+3 段代码块+FAQ 代码）；正文含 37892/WebRTC；FAQ 标题渲染正常；prose 高度 4891；title 正确。截全页长图（900x5000，Emulation.setDeviceMetricsOverride）渲染无断裂：nkk nk-post6.png / nk-post6b.png。
+- assets/app.js:100 fetch('posts.json', { cache: 'no-cache' })——posts.json 无需 ?v 缓存刷新。

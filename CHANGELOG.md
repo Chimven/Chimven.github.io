@@ -1967,3 +1967,23 @@ M.Chinven@outlook.com
 - CDP /json/new 现代 Chrome 要 HTTP PUT 打开 target，再连返回的 webSocketDebuggerUrl；GET 直接 ws 连 /json/new 会挂住。
 - PerformanceResourceTiming 在同 user-data-dir 下跨 target 走磁盘缓存，transferSize 读数为 0，冷/热要分清。
 - http.server 会话结束后可能被回收，性能脚本须自带 ensure8000()（HEAD 探活 + 重拉）。
+---
+
+## 2026-12-11 00:39 — 关于页正文与 README 同步新架构（m14961）
+
+### 需求
+用户追问「相关文档都同步修改了吗」。核对发现：README.md / DEPLOY.md / CHANGELOG.md / .gitignore 已随 631d55f 更新并推送，但 src/posts.json 的 site.about（关于页正文）还停留在旧架构描述（根目录直管、思源宋体 1.6MB woff2、app.js fetch posts.json、「没有构建步骤」），与新架构矛盾。
+
+### 实现
+- 只改 src/posts.json 的 site.about（约 2000 字符），其余字段/文章不动：
+  - 目录树改 src/ + tools/ 两栏，补 404.html、tools/build.mjs、subset_fonts.py、image_assets.py
+  - 新增「## 构建」段：node tools/build.mjs 重新发布根目录；字体子集化 161KB→128KB / 1.6MB→308KB、哈希命名、CSS/HTML 压缩、数据内联、preload；每页渲染阻塞体积 618KB CSS → 32KB
+  - 「内容与数据」「渲染」「视觉」段同步：数据优先读页面内嵌 JSON、失败回退 fetch；fonts 描述改为原版全量在 tools/fonts/、构建时按实际码位子集化
+  - 「部署」段改为：改 src/posts.json → node tools/build.mjs → 提交 src 和产物 → git push
+  - 「已知问题」「交互」等与现状一致的段原样保留
+- 重新构建：site.about 新增字符（如「↔」）进入子集，字体哈希变化——AnthropicSerif 128.4→128.2KB（hash e1ce0543→366caef1）、NotoSerifSC 308.4→309.6KB（hash 2877ac71→9ba92085）、style.css 32.2→32.2KB（hash 8775e1b8→90644444）；合计 667.4KB / 9 文件。
+- CDP 复验（http.server 8000 + chrome headless 9224，Temp/verify.mjs）：三页 0 error；index cards=3 首卡 pin、hero 两态正常；post proseLen 12715；about proseLen 1912（旧 12715）、头像 assets/avatar.3da54c11049cfdec.jpg；双字体 loaded。
+
+### 踩坑
+- 手写 \uXXXX 转义写 Python 脚本编码全错（出现「本卖站 / ibth/」乱码），正确做法：脚本里直接写中文原文 + io.open(encoding='utf-8')，勿手工转义。
+- CC Safety Net 拦 git checkout -- src/posts.json（丢弃未提交改动）——整字段重写场景本就不需要回滚，按建议走安全路径。

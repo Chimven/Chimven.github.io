@@ -1,6 +1,6 @@
 # Chimven 的博客
 
-Claude 风格 + Apple 液态玻璃，纯静态、零构建、零依赖，直接扔到 GitHub Pages 就能用。
+Claude 风格 + Apple 液态玻璃，零 npm 依赖的静态站点：源码手写在 `src/`，一条 `node tools/build.mjs` 生成根目录的发布产物，推上 GitHub Pages 即可。
 
 一个仓库就是一整个站点：三个页面模板 + 一份数据文件 + 一个样式 + 一个脚本。看源码时读这一份 README 就够了。
 
@@ -16,15 +16,27 @@ Claude 风格 + Apple 液态玻璃，纯静态、零构建、零依赖，直接�
 
 ```
 blog/
-├── index.html      列表页
-├── post.html       文章页（?slug=xxx）
-├── about.html      关于页
-├── posts.json      站点信息 + 全部文章
-└── assets/
-    ├── style.css   样式（液态玻璃）
-    ├── app.js      渲染 + 手写 Markdown
-    └── fonts/      字体文件
+├── src/                    ← 源码（手写处，修改只改这里）
+│   ├── index.html         列表页
+│   ├── post.html          文章页（?slug=xxx）
+│   ├── about.html         关于页
+│   ├── 404.html           404 页
+│   ├── posts.json         站点信息 + 全部文章
+│   └── assets/
+│       ├── style.css      样式（液态玻璃）
+│       ├── app.js         渲染 + 手写 Markdown
+│       └── avatar.jpg     头像原图
+├── tools/                  ← 构建（零 npm 依赖：Node + Python）
+│   ├── build.mjs          总入口：子集化字体/压图 → 哈希命名 → 压缩 → 注入数据
+│   ├── subset_fonts.py    按实际码位子集化两枚衬线字体
+│   └── image_assets.py    头像压尺寸 + favicon 裁切
+└── （根目录 = 发布产物，由 build 生成、随仓库提交）
+    ├── index.html / post.html / about.html / 404.html
+    └── assets/style.<hash>.css、app.<hash>.js
+        avatar.<hash>.jpg、fonts/*.woff2
 ```
+
+> `posts.json` 在产物里不存在：构建时文章数据已内联进各页 `<script id="posts-data">`，省掉每站一次 JSON 请求；`src/` 直开时 app.js 仍会回退 fetch。
 
 ## 内容与数据
 
@@ -32,11 +44,11 @@ blog/
 
 ## 渲染
 
-`app.js` 负责：`fetch` 读 JSON、渲染页面、处理滚动与主题、注入右上角悬浮按钮。没有引入 Markdown 库，自己写了个小渲染器，支持标题、粗斜体、行内代码、代码块、引用、有序/无序列表、分割线、链接、图片。
+`app.js` 负责：读数据（构建产物走页内 `<script id="posts-data">`，`src/` 直开回退 `fetch('posts.json')`）、渲染页面、处理滚动与主题、注入右上角悬浮按钮。没有引入 Markdown 库，自己写了个小渲染器，支持标题、粗斜体、行内代码、代码块、引用、有序/无序列表、分割线、链接、图片。
 
 ## 视觉
 
-- **字体**：英文用 Claude 官方的 Anthropic Sans / Serif；中文用 fontTools 从思源宋体子集化出 GB2312 一级字（3755 字），压成 1.5MB woff2，配 `unicode-range` 按需加载。
+- **字体**：英文用 Claude 官方的 Anthropic Serif；中文用思源宋体。构建时按「posts.json + app.js + 三个 HTML 的实际码位」子集化成两枚 woff2（Anthropic Serif 128KB / Noto Serif SC 308KB，原 1.6MB 的思源宋体整包则完全不再上线），配 `unicode-range` 按需加载，`preload` 提前抓。
 - **液态玻璃**：`backdrop-filter` 模糊与饱和、半透明渐变、边缘内高光、两团背景光晕、一条缓慢流动的高光带。设置面板与文章页顶栏都吃这套磨砂。
 - **文章页顶栏**：向下滚动后，标题与日期从正文位置飞入顶部，落在一条底部渐隐的磨砂条上；磨砂带比普通卡片更不透，正文不会透进按钮行。
 - **主题**：手动切换与跟随系统，颜色全走 CSS 变量。
@@ -55,7 +67,7 @@ blog/
 
 ## 部署
 
-纯静态，直接托管到 GitHub Pages，改文章 `git push` 即可，没有构建步骤。全部源码 MIT 许可，欢迎查看与复用。
+纯静态，托管到 GitHub Pages。日常发文两步：改 `src/posts.json` → `node tools/build.mjs` → 提交根目录产物并 `git push`。详见 [DEPLOY.md](DEPLOY.md)。全部源码 MIT 许可，欢迎查看与复用。
 
 ---
 

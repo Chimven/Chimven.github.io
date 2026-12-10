@@ -1,6 +1,29 @@
 # 部署到 GitHub Pages
 
-本站是**纯静态、零构建、零依赖**的站点，所有资源都用相对路径引用（`assets/`、`posts.json`、`post.html?slug=`……），所以放到任何子目录都能直接跑——GitHub Pages 的项目站点（`用户名.github.io/仓库名/`）也不例外。
+本站是**纯静态、零 npm 依赖**的站点：所有资源都用相对路径引用（`assets/`、`post.html?slug=`……），所以放到任何子目录都能直接跑——GitHub Pages 的项目站点（`用户名.github.io/仓库名/`）也不例外。
+
+> 仓库里有两套文件：`src/` + `tools/`（源码与构建）和**根目录的发布产物**（html / assets）。Pages 只服务根目录的产物；日常发文是「改 `src/posts.json` → 跑构建 → 提交产物」。
+
+## 零、构建发布产物（本地操作）
+
+根目录的 html/assets 全部由构建生成，**不要手改根目录文件**。环境：Node 18+、Python 3（装 `fontTools`、`Pillow`）。
+
+```bash
+cd C:/Users/Chimven/Desktop/基础模型/blog
+node tools/build.mjs        # 约 20 秒：字体子集化 + 哈希命名 + 压缩 + 数据内联
+```
+
+产物（随仓库提交，Pages 直接用）：
+
+| 文件 | 说明 |
+|---|---|
+| `index/post/about/404.html` | 文章数据已内联，favicon base64 内嵌 |
+| `assets/style.<hash>.css` | 折叠空白后的样式，文件名内容哈希 |
+| `assets/app.<hash>.js` | 原样拷贝的应用脚本 |
+| `assets/avatar.<hash>.jpg` | 头像（1080→256，q84） |
+| `assets/fonts/<fam>.<hash>.woff2` | 两枚衬线字体按实际用字子集化 |
+
+本地预览：`node tools/build.mjs && python -m http.server 8000`。
 
 ## 一、先澄清：GitHub Pages 不需要「申请」
 

@@ -1,0 +1,967 @@
+/* ============================================================
+   Chimven 的博客 · 纯前端
+   posts.json → 渲染 / 悬浮按钮 / 集合抽屉 / 设置面板
+   零依赖，无构建步骤
+   ============================================================ */
+
+const $ = (s, r = document) => r.querySelector(s)
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[c]))
+
+function fmtDate(iso) {
+  const d = new Date(iso + 'T00:00:00')
+  if (isNaN(d)) return iso
+  return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`
+}
+
+/* fence 语言 → 左上角标签：按书写原样（json / bash / python / js / node…），空 fence 记为 code */
+function langTag(lang) {
+  const l = String(lang || '').trim().toLowerCase()
+  return l || 'code'
+}
+
+/* ---------- 轻量 Markdown ---------- */
+function mdToHtml(src) {
+  const blocks = []
+  let text = String(src || '').replace(/\r\n/g, '\n')
+  text = text.replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    const i = blocks.length
+    const copyBtn = '<button class="code-copy" type="button" aria-label="复制代码" title="复制代码"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>'
+    blocks.push(`<div class="code-block"><span class="code-lang" aria-hidden="true">${esc(langTag(lang))}</span>${copyBtn}<pre><code data-lang="${esc(lang)}">${esc(code.replace(/\n$/, ''))}</code></pre></div>`)
+    return `\u0000BLOCK${i}\u0000`
+  })
+  const inline = (s) => {
+    let t = esc(s)
+    t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => `<img src="${src}" alt="${alt}" loading="lazy">`)
+    t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) =>
+      `<a href="${href}" ${/^https?:/.test(href) ? 'target="_blank" rel="noopener"' : ''}>${label}</a>`)
+    t = t.replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    t = t.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    return t
+  }
+  const lines = text.split('\n')
+  const out = []
+  let para = [], list = null, quote = []
+  const flushPara = () => { if (para.length) { out.push(`<p>${para.map(inline).join('<br>')}</p>`); para = [] } }
+  const flushList = () => { if (list) { out.push(`</${list}>`); list = null } }
+  const flushQuote = () => {
+    if (quote.length) {
+      out.push(`<blockquote>${quote.map((q) => `<p>${inline(q)}</p>`).join('')}</blockquote>`)
+      quote = []
+    }
+  }
+  const flushAll = () => { flushPara(); flushList(); flushQuote() }
+  for (const raw of lines) {
+    const line = raw.trimEnd()
+    if (/^\u0000BLOCK\d+\u0000$/.test(line.trim())) { flushAll(); out.push(line.trim()); continue }
+    if (!line.trim()) { flushAll(); continue }
+    if (/^(---|\*\*\*|___)\s*$/.test(line)) { flushAll(); out.push('<hr>'); continue }
+    const h = line.match(/^(#{1,4})\s+(.*)$/)
+    if (h) {
+      flushAll()
+      const lv = Math.min(4, h[1].length + 1)
+      out.push(`<h${lv}>${inline(h[2])}</h${lv}>`)
+      continue
+    }
+    const q = line.match(/^>\s?(.*)$/)
+    if (q) { flushPara(); flushList(); quote.push(q[1]); continue }
+    const ul = line.match(/^\s*[-*+]\s+(.*)$/)
+    if (ul) {
+      flushPara(); flushQuote()
+      if (list !== 'ul') { flushList(); out.push('<ul>'); list = 'ul' }
+      out.push(`<li>${inline(ul[1])}</li>`)
+      continue
+    }
+    const ol = line.match(/^\s*\d+\.\s+(.*)$/)
+    if (ol) {
+      flushPara(); flushQuote()
+      if (list !== 'ol') { flushList(); out.push('<ol>'); list = 'ol' }
+      out.push(`<li>${inline(ol[1])}</li>`)
+      continue
+    }
+    flushList(); flushQuote()
+    para.push(line)
+  }
+  flushAll()
+  return out.join('\n').replace(/\u0000BLOCK(\d+)\u0000/g, (_, i) => blocks[+i])
+}
+
+/* ---------- 数据 ---------- */
+let cache = null
+async function loadData() {
+  if (cache) return cache
+  let raw = null
+  // 构建产物把数据直接内联进 <script id="posts-data">，省掉一次 posts.json 请求
+  const el = document.getElementById('posts-data')
+  if (el) { try { raw = JSON.parse(el.textContent) } catch (e) { raw = null } }
+  if (!raw) {
+    let last = null
+    for (let i = 0; i < 3; i++) {        // CDN 偶发 5xx/网络抖动：连试三次再认输
+      try {
+        const res = await fetch('posts.json', { cache: 'no-cache' })
+        if (!res.ok) throw new Error('HTTP ' + res.status)
+        raw = await res.json()
+        break
+      } catch (e) { last = e; await new Promise(r => setTimeout(r, 400 * (i + 1))) }
+    }
+    if (!raw) throw new Error('posts.json 加载失败（' + (last && last.message) + '）')
+  }
+  cache = raw
+  // 置顶优先，其余按日期倒序
+  cache.posts = (cache.posts || []).slice().sort((a, b) => {
+    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1
+    return String(b.date).localeCompare(String(a.date))
+  })
+  return cache
+}
+
+/* ---------- 偏好 ---------- */
+const THEME_KEY = 'blog-theme', SIZE_KEY = 'blog-size', MOTION_KEY = 'blog-motion', WIDTH_KEY = 'blog-width'
+// 字号/宽度滑块：连续取值，0.1 步进；上下限比原三档胶囊（0.93/1/1.1、600/720/880px）放宽
+// 正文字号：--fs 倍率 0.8–1.5（0.8/0.9/…/1.5 共 8 个 0.1 采样节点）
+const SIZE_MIN = 0.8, SIZE_MAX = 1.5
+// 正文宽度（仅电脑端可调）：滑块值 = 像素/100，0.1 步进 = 10px 一档，4.8–12.0 → 480–1200px
+const WIDTH_MIN = 4.8, WIDTH_MAX = 12
+// 默认档位：720px 等效位置。未存偏好时不落内联，沿用 CSS 响应式值（--measure 720/760/820px）
+const WIDTH_DEFAULT = 7.2
+// 原三档胶囊的存量偏好迁移：s/m/l → 倍率，n/w → 宽度值（d → 默认档，直接清除）
+const LEGACY_SIZE = { s: 0.93, m: 1, l: 1.1 }
+const LEGACY_WIDTH = { n: 6.0, w: 8.8 }
+const f1 = (n) => String(Math.round(n * 10) / 10)
+const clampSize = (v) => Math.min(SIZE_MAX, Math.max(SIZE_MIN, v))
+const clampWidth = (v) => Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, v))
+// 读偏好时把旧字母档迁成 0.1 节点数值；无偏好/默认档返回 null
+function normSize(raw) {
+  if (raw == null || raw === '') return null
+  if (raw in LEGACY_SIZE) return LEGACY_SIZE[raw]
+  const n = parseFloat(raw)
+  return isFinite(n) ? clampSize(n) : null
+}
+function normWidth(raw) {
+  if (raw == null || raw === '' || raw === 'd') return null
+  if (raw in LEGACY_WIDTH) return LEGACY_WIDTH[raw]
+  const n = parseFloat(raw)
+  return isFinite(n) ? clampWidth(n) : null
+}
+// resize 拖窗时 120Hz 每秒 120 次事件，每次都读 offset*/rect = 强制同步 layout；
+// rAF 合帧后每帧最多跑一次，视觉无差（同一帧内多次 resize 取最后一次即可）
+function rafThrottle(fn) { let raf = 0; return (...args) => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; fn(...args) }) } }
+
+function applyTheme(v) {
+  if (v === 'auto') delete document.documentElement.dataset.theme
+  else document.documentElement.dataset.theme = v
+  try { localStorage.setItem(THEME_KEY, v) } catch (e) {}
+}
+function applySize(v) {
+  const n = normSize(v)
+  document.documentElement.style.setProperty('--fs', f1(n == null ? 1 : n))
+  try {
+    if (n == null) localStorage.removeItem(SIZE_KEY)
+    else localStorage.setItem(SIZE_KEY, f1(n))
+  } catch (e) {}
+}
+function applyMotion(on) {
+  document.body.classList.toggle('motion-off', !on)
+  try { localStorage.setItem(MOTION_KEY, on ? '1' : '0') } catch (e) {}
+}
+function applyWidth(v) {
+  const n = normWidth(v)
+  // 只作用于文章页：改 :root 的 --measure 会连带首页封面/关于页布局，故非文章页不落样式
+  if (document.body.dataset.page === 'post') {
+    if (n == null) document.documentElement.style.removeProperty('--measure')
+    else document.documentElement.style.setProperty('--measure', Math.round(n * 100) + 'px')
+  }
+  try {
+    if (n == null) localStorage.removeItem(WIDTH_KEY)
+    else localStorage.setItem(WIDTH_KEY, f1(n))
+  } catch (e) {}
+}
+function initPrefs() {
+  let s = null, on = true, w = null
+  try { s = normSize(localStorage.getItem(SIZE_KEY)); on = localStorage.getItem(MOTION_KEY) !== '0'; w = normWidth(localStorage.getItem(WIDTH_KEY)) } catch (e) {}
+  applySize(s); applyMotion(on); applyWidth(w)
+}
+
+/* ---------- 悬浮按钮 + 抽屉 + 设置面板骨架 ---------- */
+const ICONS = {
+  menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6h.09A1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v6"/><path d="M12 16.6v.2"/></svg>',
+  home: '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-7h5v7"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  pin: '<svg class="pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/></svg>',
+}
+
+function buildChrome() {
+  // 液态玻璃畸变滤镜：湍流噪声 + 位移贴图，让玻璃边缘产生折射扭曲
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('width', '0'); svg.setAttribute('height', '0')
+  svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none'
+  svg.innerHTML = `<defs>
+    <filter id="liquid-distort" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>`
+  document.body.appendChild(svg)
+
+  // 悬浮按钮：左上集合 / 右上设置 / 右上关于
+  // 文章页：左上角换成「返回集合页」的 < 形箭头（与关于页返回首页同构）；其它页仍是集合三横
+  const onPost = document.body.dataset.page === 'post'
+  const menu = document.createElement(onPost ? 'a' : 'button')
+  menu.className = 'fab fab-menu liquid'; menu.id = 'fabMenu'
+  if (onPost) { menu.href = 'index.html'; menu.setAttribute('aria-label', '返回集合页'); menu.innerHTML = ICONS.back }
+  else { menu.setAttribute('aria-label', '集合'); menu.innerHTML = ICONS.menu }
+  const settings = document.createElement('button')
+  settings.className = 'fab fab-settings liquid'; settings.id = 'fabSettings'
+  settings.setAttribute('aria-label', '设置'); settings.innerHTML = ICONS.gear
+  const about = document.createElement('a')
+  about.className = 'fab fab-about liquid'; about.id = 'fabAbout'
+  // 关于页：此按钮变「返回首页」小房子；其它页仍是「关于」
+  const onAbout = document.body.dataset.page === 'about'
+  about.href = onAbout ? 'index.html' : 'about.html'
+  about.setAttribute('aria-label', onAbout ? '返回首页' : '关于')
+  about.innerHTML = onAbout ? ICONS.home : ICONS.info
+  document.body.append(menu, settings, about)
+
+  // 集合抽屉
+  const bd = document.createElement('div')
+  bd.className = 'drawer-bd'; bd.id = 'drawerBd'
+  const drawer = document.createElement('aside')
+  drawer.className = 'drawer'; drawer.id = 'drawer'
+  drawer.innerHTML = `
+    <a class="drawer-title" id="drawerTitle" href="index.html">Chimven的博客</a>
+    <section class="drawer-sec">
+      <h4>时间</h4>
+      <div id="drawerByDate"></div>
+    </section>
+    <section class="drawer-sec">
+      <h4>标签</h4>
+      <div id="drawerByTag"></div>
+    </section>
+    <section class="drawer-sec">
+      <div id="drawerByTool"></div>
+    </section>`
+  document.body.append(bd, drawer)
+
+  // 设置面板（短卡片 → 长卡片）
+  const sheet = document.createElement('div')
+  sheet.className = 'sheet'; sheet.id = 'settingsSheet'
+  sheet.innerHTML = `
+    <div class="sheet-bd" id="settingsBd"></div>
+    <div class="sheet-panel liquid" id="sheetPanel">
+      <div class="sheet-bar" id="sheetBar">
+        <span class="drag-handle"></span>
+        <h3>设置</h3>
+        <button class="sheet-close" id="btnCloseSettings" aria-label="关闭">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="sheet-scroll" id="sheetScroll">
+        <div class="setting-row">
+          <span>主题</span>
+          <div class="pill-group" id="pillTheme">
+            <span class="pill-thumb" aria-hidden="true"></span>
+            <button class="pill" data-v="light">浅色</button>
+            <button class="pill" data-v="dark">深色</button>
+            <button class="pill" data-v="auto">系统</button>
+          </div>
+        </div>
+        <div class="setting-row slider-row">
+          <div class="slider-head">
+            <button class="slider-label" type="button" id="sizeLabel" aria-label="重置正文字号" title="恢复默认">正文字号</button>
+            <span class="slider-head-r">
+              <button class="slider-val" type="button" id="sizeVal" aria-label="重置正文字号" title="恢复默认">默认</button>
+            </span>
+          </div>
+          <div class="slider-body">
+            <input type="range" class="sl" id="sizeSlider" min="0.8" max="1.5" step="0.1" value="1" aria-label="正文字号">
+            <div class="slider-scale" aria-hidden="true"><span>0.8×</span><span>1.5×</span></div>
+          </div>
+        </div>
+        <div class="setting-row slider-row desktop-only">
+          <div class="slider-head">
+            <button class="slider-label" type="button" id="widthLabel" aria-label="重置正文宽度" title="恢复默认">正文宽度<span class="row-note">仅电脑端</span></button>
+            <span class="slider-head-r">
+              <button class="slider-val" type="button" id="widthVal" aria-label="重置正文宽度" title="恢复默认">默认</button>
+            </span>
+          </div>
+          <div class="slider-body">
+            <input type="range" class="sl" id="widthSlider" min="4.8" max="12" step="0.1" value="7.2" aria-label="正文宽度">
+            <div class="slider-scale" aria-hidden="true"><span>480px</span><span>1200px</span></div>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>界面动效</span>
+          <div class="switch" id="switchMotion" role="switch" aria-label="界面动效"></div>
+        </div>
+      </div>
+    </div>`
+  document.body.append(sheet)
+  syncSettingsUI()
+}
+
+/* ---------- 集合抽屉内容 ---------- */
+/* 工具（外链）目录：整个「工具」本身是一个可展开组，点组头展开后直接列出站点名链接（target=_blank） */
+const TOOLS = [
+  { title: '远程控制 DeepSeek Harness', href: 'https://chimven.github.io/chimven-dsh-remote/' },
+]
+function fillDrawer(data) {
+  // 工具目录：一个 grp（组头=工具），body 直接铺工具链接，无二级分组
+  const renderTools = (tools) => tools.length ? `
+    <div class="grp">
+      <button class="grp-head" type="button" aria-expanded="false">工具</button>
+      <div class="grp-body"><div class="grp-inner">
+        ${tools.map((t) => `<a class="tool-item" href="${esc(t.href)}" target="_blank" rel="noopener noreferrer" title="${esc(t.title)}">${esc(t.title)}</a>`).join('')}
+      </div></div>
+    </div>` : ''
+  const posts = data.posts || []
+  const groups = (keyFn) => {
+    const m = new Map()
+    posts.forEach((p) => {
+      const k = keyFn(p)
+      if (!m.has(k)) m.set(k, [])
+      m.get(k).push(p)
+    })
+    return [...m.entries()]
+  }
+  const render = (entries) => entries.length ? entries.map(([k, items]) => `
+    <div class="grp">
+      <button class="grp-head" type="button" aria-expanded="false">${esc(k)}</button>
+      <div class="grp-body"><div class="grp-inner">
+        ${items.map((p) => `<a href="post.html?slug=${encodeURIComponent(p.slug)}">${esc(p.title)}</a>`).join('')}
+      </div></div>
+    </div>`).join('') : '<div class="drawer-empty">暂时没有内容</div>'
+
+  const byDate = render(groups((p) => fmtDate(p.date)))
+  const byTag = render(groups((p) => p.tag || (p.tags || [])[0] || '未分类'))
+  const boxDate = $('#drawerByDate'), boxTag = $('#drawerByTag')
+  if (boxDate) boxDate.innerHTML = byDate
+  if (boxTag) boxTag.innerHTML = byTag
+  const boxTool = $('#drawerByTool')
+  if (boxTool) boxTool.innerHTML = renderTools(TOOLS)
+  // 手风琴：点击展开/收起，交给 CSS grid 过渡
+  $$('.grp-head').forEach((head) => {
+    head.addEventListener('click', () => {
+      const open = head.parentElement.classList.toggle('open')
+      head.setAttribute('aria-expanded', open ? 'true' : 'false')
+    })
+  })
+  const title = $('#drawerTitle')
+  if (title && data.site?.title) title.textContent = data.site.title
+}
+
+/* 面板/抽屉弹出时锁定底层滚动 */
+function syncOverlayLock() {
+  const anyOpen = !!document.querySelector('.sheet.show, .drawer.show')
+  document.documentElement.classList.toggle('overlay-open', anyOpen)
+  document.body.classList.toggle('overlay-open', anyOpen)
+}
+
+/* ---------- 抽屉开关 + 滑动手势 ---------- */
+function initDrawer() {
+  const drawer = $('#drawer'), bd = $('#drawerBd')
+  if (!drawer || !bd) return
+  const open = () => { drawer.classList.add('show'); bd.classList.add('show'); syncOverlayLock() }
+  const close = () => { drawer.classList.remove('show'); bd.classList.remove('show'); syncOverlayLock() }
+  // 文章页的 #fabMenu 是返回链接（a），不再兼作抽屉开关；右滑开抽屉手势在所有页保留
+  const menuBtn = $('#fabMenu')
+  if (menuBtn && menuBtn.tagName === 'BUTTON') menuBtn.addEventListener('click', open)
+  bd.addEventListener('click', close)
+
+  let sx = null, sy = null
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY
+  }, { passive: true })
+  document.addEventListener('touchend', (e) => {
+    if (sx === null) return
+    const dx = e.changedTouches[0].clientX - sx
+    const dy = e.changedTouches[0].clientY - sy
+    const sheetOpen = $('#settingsSheet')?.classList.contains('show')
+    if (!sheetOpen && Math.abs(dx) > 62 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx > 0 && sx < innerWidth * 0.4 && !drawer.classList.contains('show')) open()
+      else if (dx < 0 && drawer.classList.contains('show')) close()
+    }
+    sx = null; sy = null
+  }, { passive: true })
+}
+
+/* ---------- 设置面板：detent 交互 ---------- */
+function initSettings() {
+  const sheet = $('#settingsSheet'), bar = $('#sheetBar')
+  const scroll = $('#sheetScroll'), bd = $('#settingsBd')
+  if (!sheet || !bar) return
+
+  const expand = () => sheet.classList.add('expanded')
+  const collapse = () => sheet.classList.remove('expanded')
+  const open = () => { sheet.classList.add('show'); collapse(); syncSettingsUI(); syncOverlayLock() }
+  const close = () => { sheet.classList.remove('show'); collapse(); syncOverlayLock() }
+
+  $('#fabSettings')?.addEventListener('click', open)
+  $('#btnCloseSettings')?.addEventListener('click', close)
+  bd?.addEventListener('click', close)
+
+  // 点击标题栏切换短/长卡片（避开 × 按钮）
+  bar.addEventListener('click', (e) => {
+    if (e.target.closest('#btnCloseSettings')) return
+    sheet.classList.toggle('expanded')
+  })
+
+  // 手势：上滑展开；在顶部下滑先收为短卡片，短卡片再下滑则关闭
+  let ty = null
+  sheet.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) ty = e.touches[0].clientY
+  }, { passive: true })
+  sheet.addEventListener('touchend', (e) => {
+    if (ty === null) return
+    const dy = e.changedTouches[0].clientY - ty
+    if (dy < -42) expand()
+    else if (dy > 42) {
+      if (sheet.classList.contains('expanded') && scroll.scrollTop <= 2) collapse()
+      else if (!sheet.classList.contains('expanded')) close()
+    }
+    ty = null
+  }, { passive: true })
+
+  // 鼠标滚轮遵循网页惯例：下滚=看更多（展开），上滚=收起（长→短、短→关闭）
+  // 手势则相反（下拉面板=关闭），两者各自符合平台直觉
+  // 内容区自身可滚动时优先滚内容，到边界才切换卡片状态
+  let wheelLock = 0
+  sheet.addEventListener('wheel', (e) => {
+    const now = Date.now()
+    const inScroll = scroll.contains(e.target)
+    const canScrollDown = inScroll && scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 1
+    const canScrollUp = inScroll && scroll.scrollTop > 1
+    const expanded = sheet.classList.contains('expanded')
+
+    if (e.deltaY > 0) {
+      // 下滚：内容还能向下滚就交给内容，到底后展开长卡片
+      if (canScrollDown) return
+      if (!expanded && now - wheelLock > 350) { expand(); wheelLock = now }
+    } else if (e.deltaY < 0) {
+      // 上滚：内容还能向上滚就交给内容，到顶后收起
+      if (canScrollUp) return
+      if (expanded) {
+        // 长卡片 → 短卡片：加冷却，避免一次连滚直接跨两级
+        if (now - wheelLock > 350) { collapse(); wheelLock = now }
+      } else {
+        // 短卡片 → 关闭：不加冷却，连续上滚立即关闭
+        close()
+      }
+    }
+    // 底层已锁，这里阻止默认滚动避免部分浏览器穿透
+    e.preventDefault()
+  }, { passive: false })
+
+  $$('#pillTheme .pill').forEach((b) => b.addEventListener('click', () => {
+    applyTheme(b.dataset.v); syncSettingsUI()
+  }))
+  // 字号/宽度滑块：原生 range（键盘方向键/触摸都能用），连续 0.1 步进真值驱动
+  const bindSlider = (id, apply) => {
+    const el = document.getElementById(id)
+    if (!el) return
+    // 连续取值：value 即真值，直接交给 apply（apply 内部再做规整/落库）
+    el.addEventListener('input', () => { apply(el.value); syncSettingsUI() })
+  }
+  bindSlider('sizeSlider', applySize)
+  bindSlider('widthSlider', applyWidth)
+  // 行首标题文字与行尾数值文字同为重置入口：点击后清掉该项偏好，回到默认（--fs=1 / --measure 交给 CSS 响应式值）
+  const bindReset = (apply, ids) => ids.forEach((id) => $(id)?.addEventListener('click', () => { apply(null); syncSettingsUI() }))
+  bindReset(applySize, ['#sizeLabel', '#sizeVal'])
+  bindReset(applyWidth, ['#widthLabel', '#widthVal'])
+  const sw = $('#switchMotion')
+  sw?.addEventListener('click', () => {
+    let on = true
+    try { on = localStorage.getItem(MOTION_KEY) !== '0' } catch (e) {}
+    applyMotion(!on); syncSettingsUI()
+  })
+
+  // 视口变化时重新定位主题滑块（按钮宽度可能改变；字号/宽度滑块的填充由 CSS 变量驱动，无需重算）
+  addEventListener('resize', rafThrottle(() => {
+    moveThumb('pillTheme', document.documentElement.dataset.theme || 'auto')
+  }))
+}
+
+// 滑块平移到选中项：用选中按钮相对 group 的偏移定位
+function moveThumb(groupId, value) {
+  const group = document.getElementById(groupId)
+  if (!group) return
+  const active = group.querySelector('.pill[data-v="' + value + '"]')
+  const thumb = group.querySelector('.pill-thumb')
+  if (!active || !thumb) return
+  thumb.style.width = active.offsetWidth + 'px'
+  thumb.style.transform = 'translateX(' + active.offsetLeft + 'px)'
+  thumb.style.opacity = '1'
+}
+
+// 滑块回填：进度变量 --p 同时驱动滑块位置与轨道填充终点（填充到滑块前缘，两端无残段）
+// 连续滑块：v 为真实值，--p 按 [min,max] 归一化；范围外收敛到端点
+function syncSlider(id, min, max, valId, v, fmt) {
+  const el = document.getElementById(id)
+  if (!el) return
+  const n = Math.min(max, Math.max(min, v))
+  el.value = String(n)
+  el.style.setProperty('--p', String((n - min) / (max - min)))
+  const text = fmt(n)
+  el.setAttribute('aria-valuetext', text)
+  const lab = document.getElementById(valId)
+  if (lab) lab.textContent = text
+}
+const fmtSize = (n) => n.toFixed(1) + '×'
+const fmtWidth = (n) => Math.round(n * 100) + 'px'
+function syncSettingsUI() {
+  const st = document.documentElement.dataset.theme || 'auto'
+  $$('#pillTheme .pill').forEach((b) => b.classList.toggle('on', b.dataset.v === st))
+  let sz = null, on = true, wd = null
+  try { sz = normSize(localStorage.getItem(SIZE_KEY)); on = localStorage.getItem(MOTION_KEY) !== '0'; wd = normWidth(localStorage.getItem(WIDTH_KEY)) } catch (e) {}
+  syncSlider('sizeSlider', SIZE_MIN, SIZE_MAX, 'sizeVal', sz == null ? 1 : sz, fmtSize)
+  // 未存宽度偏好时停默认档位（720px 等效位置）并标「默认」；拖动后即落具体像素值
+  syncSlider('widthSlider', WIDTH_MIN, WIDTH_MAX, 'widthVal', wd == null ? WIDTH_DEFAULT : wd, wd == null ? () => '默认' : fmtWidth)
+  // 行首/行尾文字只在存了自定义偏好时可点（默认态无可重置，纯文字无可点样式）
+  for (const s of ['#sizeLabel', '#sizeVal']) { const el = $(s); if (el) el.classList.toggle('show', sz != null) }
+  for (const s of ['#widthLabel', '#widthVal']) { const el = $(s); if (el) el.classList.toggle('show', wd != null) }
+  $('#switchMotion')?.classList.toggle('on', on)
+  // 主题滑块位移需在布局完成后读 offsetWidth，用 rAF 保证可读
+  requestAnimationFrame(() => moveThumb('pillTheme', st))
+}
+
+/* ---------- 渲染：首页列表 ---------- */
+function renderList(data) {
+  const site = data.site || {}, posts = data.posts || []
+  // 共享标题取站点名（改文字后宽度可能变，重新测量封面位移）
+  if (site.title && $('#siteTitle')) $('#siteTitle').textContent = site.title
+  const box = $('#posts')
+  if (!box) return
+  if (!posts.length) { box.innerHTML = '<div class="empty">还没有文章。在 posts.json 里添加第一篇吧。</div>'; return }
+  box.innerHTML = posts.map((p, i) => `
+    <a class="post-card fade-in" href="post.html?slug=${encodeURIComponent(p.slug)}" style="animation-delay:${Math.min(i * 50, 250)}ms">
+      <div class="row">${fmtDate(p.date)}</div>
+      <h3>${esc(p.title)}${p.pinned ? ICONS.pin : ''}</h3>
+    </a>`).join('')
+}
+
+/* ---------- 渲染：文章页 ---------- */
+function renderPost(data) {
+  const slug = new URLSearchParams(location.search).get('slug')
+  const posts = data.posts || [], idx = posts.findIndex((p) => p.slug === slug)
+  const post = posts[idx], root = $('#article')
+  if (!root) return
+  if (!post) {
+    root.innerHTML = `<div class="empty" style="padding-top:80px">
+      <p>没有找到这篇文章。</p>
+      <p style="margin-top:14px"><a href="index.html" style="color:var(--accent)">返回首页</a></p>
+    </div>`
+    document.title = '文章未找到'
+    return
+  }
+  document.title = `${post.title} · ${data.site?.title || '博客'}`
+  // 上下篇按发布时间正序排列（置顶不参与）：写在开篇 → 远程控制 DSH → 反代 DeepSeek 网页版。
+  // loadData 的排序是「置顶优先 + 日期倒序」，直接取前后索引会把置顶文章当成中间篇，
+  // 所以复制一份按 date 升序排（Array.sort 稳定，同日篇目保持 posts 内顺序）
+  const chrono = [...posts].sort((a, b) => String(a.date).localeCompare(String(b.date)))
+  const ci = chrono.findIndex((p) => p.slug === slug)
+  const prev = chrono[ci - 1], next = chrono[ci + 1]
+  root.innerHTML = `
+    <header class="article-head fade-in">
+      <a class="title-link" href="index.html" aria-label="返回文章列表"><h1>${esc(post.title)}</h1></a>
+      <div class="article-meta"><span>${fmtDate(post.date)}</span></div>
+    </header>
+    <article class="prose fade-in" style="animation-delay:.05s">${mdToHtml(post.content)}</article>
+    <footer class="article-foot">
+      <button class="dl-btn" id="dlBtn" aria-label="下载本文的 Markdown 文件" title="下载 Markdown">
+        <svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 20h16"/></svg>
+      </button>
+      <button class="share-btn" id="shareBtn">
+        <svg viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 15V3M8 7l4-4 4 4"/></svg>
+        分享这篇文章
+      </button>
+    </footer>
+    ${(prev || next) ? `<nav class="pager">
+      ${prev ? `<a class="liquid" href="post.html?slug=${encodeURIComponent(prev.slug)}"><div class="lbl">上一篇</div><div class="ttl">${esc(prev.title)}</div></a>` : '<span></span>'}
+      ${next ? `<a class="liquid next" href="post.html?slug=${encodeURIComponent(next.slug)}"><div class="lbl">下一篇</div><div class="ttl">${esc(next.title)}</div></a>` : '<span></span>'}
+    </nav>` : ''}`
+
+  // 下载 Markdown：posts.json 的 content 即原始 md，前面补一级标题后落盘
+  $('#dlBtn')?.addEventListener('click', () => {
+    const md = '# ' + post.title + '\n\n' + (post.content || '') + '\n'
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = (post.slug || 'post') + '.md'
+    document.body.appendChild(a)
+    a.click()
+    // 锚点与 objectURL 都要晚点回收：立即移除会打断部分浏览器的下载流程
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url) }, 5000)
+  })
+  const btn = $('#shareBtn')
+  const lbl = btn && [...btn.childNodes].find(n => n.nodeType === 3 && n.nodeValue.trim())  // 只换文字，保住左侧图标
+  const say = (txt, ok) => {
+    if (!btn) return
+    if (lbl) lbl.nodeValue = txt; else btn.textContent = txt
+    btn.classList.toggle('copied', !!ok)
+    clearTimeout(btn._t)
+    btn._t = setTimeout(() => {
+      if (lbl) lbl.nodeValue = '分享这篇文章'; else btn.textContent = '分享这篇文章'
+      btn.classList.remove('copied')
+    }, 1600)
+  }
+  btn?.addEventListener('click', async () => {
+    const url = location.href
+    // 复制优先：反馈即时、结果明确。桌面 navigator.share 弹系统面板常无回执，取消时
+    // AbortError 又被吞，用户看着就是「按了没反应」——这正是分享按钮时好时坏的来源。
+    try { await navigator.clipboard.writeText(url); say('链接已复制', true); return } catch (e) {}
+    try {
+      if (navigator.share) { await navigator.share({ title: post.title, url }); say('已调起分享', true); return }
+    } catch (e) { if (e && e.name === 'AbortError') return say('', false) }
+    // 非安全上下文（http / file://）clipboard 与 share 都不存在：execCommand 兜底
+    try {
+      const ta = document.createElement('textarea'); ta.value = url
+      ta.style.cssText = 'position:fixed;top:-999px;opacity:0'
+      document.body.appendChild(ta); ta.select()
+      const ok = document.execCommand('copy'); ta.remove()
+      if (ok) { say('链接已复制', true); return }
+    } catch (e) {}
+    say('复制失败，请手动复制', false)
+  })
+}
+
+/* ---------- 渲染：关于页 ---------- */
+function renderAbout(data) {
+  const site = data.site || {}, el = $('#about')
+  if (!el) return
+  document.title = `关于 · ${site.title || '博客'}`
+  el.innerHTML = `
+    <div class="about-head fade-in">
+      <a class="avatar" href="index.html" aria-label="返回首页">${site.avatar
+        ? `<img src="${esc(site.avatar)}" alt="${esc(site.author || '')} 的头像">`
+        : ''}</a>
+      <a class="about-name" href="index.html"><h1>${esc(site.author || '关于我')}</h1></a>
+    </div>
+    <div class="about-body fade-in" style="animation-delay:.06s">
+      <div class="prose">${mdToHtml(site.about || '这里还没有内容。')}</div>
+    </div>
+    ${(site.links || []).length ? `<div class="links">${site.links.map((l) => `
+      <a class="link-btn" href="${esc(l.url)}" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg>
+        ${esc(l.label)}
+      </a>`).join('')}</div>` : ''}`
+}
+
+/* ---------- 首页滚动动画 ----------
+   标题缩小并飞向左上角，位移按视口坐标逐帧补偿滚动量，
+   因此滚过临界点后它会稳定停在顶部，而不是被正文带走。
+   --------------------------------------------------- */
+/* ---------- 首页：多语言问候语启动加载式轮换 ---------- */
+// 每种语言用贴合自身的衬线字体栈，与全站 Anthropic Serif 气质统一
+const SERIF = '"Anthropic Serif", "Times New Roman", Georgia, serif'
+const GREETINGS = [
+  { text: '你好',       font: '"Noto Serif SC", "Songti SC", "SimSun", serif' },
+  { text: 'Hello',      font: SERIF },
+  { text: 'こんにちは', font: '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif' },
+  { text: '안녕하세요', font: '"Apple SD Gothic Neo", "Batang", "Noto Serif KR", serif' },
+  { text: 'Bonjour',    font: SERIF },
+  { text: 'Hola',       font: SERIF },
+  { text: 'Привет',     font: SERIF },
+  { text: 'Ciao',       font: SERIF },
+  { text: 'Olá',        font: SERIF },
+  { text: 'नमस्ते',      font: '"Noto Serif Devanagari", serif' },
+  { text: 'مرحبا',      font: '"Geeza Pro", "Noto Naskh Arabic", serif' },
+  { text: 'Γεια σου',   font: SERIF }
+]
+function initGreeting() {
+  if (document.body.dataset.page !== 'home') return
+  const box = $('#greeting'), a = $('#greetA'), b = $('#greetB')
+  if (!box || !a || !b) return
+  const inkA = a.querySelector('.greet-ink'), inkB = b.querySelector('.greet-ink')
+  if (!inkA || !inkB) return
+  let idx = 0, timer = null, showingA = true
+  a.style.fontFamily = GREETINGS[0].font   // 首帧字体
+  inkA.textContent = GREETINGS[0].text
+
+  // 双字交叉淡入：写入隐藏层内核 → 切换显示类 → 两层同时淡入淡出
+  const advance = () => {
+    idx = (idx + 1) % GREETINGS.length
+    const g = GREETINGS[idx]
+    const incoming = showingA ? b : a
+    const incomingInk = showingA ? inkB : inkA
+    incoming.style.fontFamily = g.font
+    incomingInk.textContent = g.text
+    // 先移除两个类强制重排，再加新类确保动画重播
+    box.classList.remove('toA', 'toB'); void box.offsetWidth
+    box.classList.add(showingA ? 'toB' : 'toA')
+    showingA = !showingA
+  }
+  const schedule = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => { advance(); schedule() }, 3600)
+  }
+  schedule()
+}
+
+function initHeroAnimation() {
+  if (document.body.dataset.page !== 'home') return
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const title = $('#siteTitle'), titleX = $('#titleX'), greeting = $('#greeting')
+
+  // 度量封面位移：标题字号恒定，把固定定位的标题从左上基准位平移到水平居中 + 45% 高度
+  // 用 offsetLeft/offsetTop/offsetWidth（布局坐标，不含 transform），不受过渡中间态干扰
+  const measure = () => {
+    if (!title || !titleX) return
+    // 基准位：titleX 是 fixed，offsetLeft/Top 即视口坐标；标题宽度用 offsetWidth
+    const baseLeft = titleX.offsetLeft
+    const baseTop = titleX.offsetTop
+    const w = title.offsetWidth
+    // 封面目标：水平居中、顶部约 45% 高度
+    const targetX = (innerWidth - w) / 2 - baseLeft
+    const targetY = innerHeight * 0.45 - baseTop
+    titleX.style.setProperty('--cover-x', targetX + 'px')
+    title.style.setProperty('--cover-y', targetY + 'px')
+    if (greeting) greeting.style.setProperty('--greet-y', (innerHeight * 0.56) + 'px')
+  }
+  measure()
+  // 首屏：位移已就位，去掉 booting 让标题淡入（此间禁用过渡，不会走路径）
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.body.classList.remove('booting')
+    document.body.classList.add('booted')
+  }))
+  addEventListener('resize', rafThrottle(measure))
+  let lock = false
+  const inCover = () => document.body.classList.contains('view-cover')
+  const overlayOpen = () => document.documentElement.classList.contains('overlay-open')
+  const armed = () => !lock && !overlayOpen()
+  // 滚动宿主（见 style.css .page-scroll 注释）：视口级滚动条去掉两端 ▲▼ 的唯一办法
+  const ps = () => document.querySelector('.page-scroll')
+  const scrollTop = () => (ps()?.scrollTop || 0)
+
+  // 封面 → 文章简录：切视图类，滚回顶部，解锁滚动
+  const toList = () => {
+    if (!armed() || !inCover()) return
+    lock = true
+    document.body.classList.remove('view-cover')
+    document.body.classList.add('view-list')
+    ps()?.scrollTo({ top: 0, behavior: 'auto' })
+    setTimeout(() => { lock = false }, 750)
+  }
+  // 文章简录 → 封面：仅在列表顶部时；切回视图类并锁滚动
+  const toCover = () => {
+    if (!armed() || inCover() || scrollTop() > 24) return
+    lock = true
+    // 先让文章简录瞬间消失（无淡出残影），再切回封面
+    document.body.classList.add('snap-back')
+    document.body.classList.remove('view-list')
+    document.body.classList.add('view-cover')
+    ps()?.scrollTo({ top: 0, behavior: 'auto' })
+    // 下一帧移除 snap-back，恢复 main 的过渡以备下次淡入
+    requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('snap-back')))
+    setTimeout(() => { lock = false }, 750)
+  }
+
+  addEventListener('wheel', (e) => {
+    if (!armed()) return
+    if (inCover() && e.deltaY > 0) { e.preventDefault(); toList() }
+    else if (!inCover() && e.deltaY < 0 && scrollTop() <= 24) {
+      e.preventDefault(); toCover()
+    }
+  }, { passive: false })
+
+  // 手势：纵向主导时，上划进列表 / 顶部下划回封面；横向交给抽屉
+  let startX = 0, startY = 0, fired = false
+  addEventListener('touchstart', (e) => {
+    startX = e.touches[0].clientX; startY = e.touches[0].clientY; fired = false
+  }, { passive: true })
+  addEventListener('touchmove', (e) => {
+    if (!armed() || fired) return
+    const dx = e.touches[0].clientX - startX
+    const dy = startY - e.touches[0].clientY
+    if (Math.abs(dx) > Math.abs(dy) * 1.4) return
+    if (inCover() && dy > 12) { fired = true; e.preventDefault(); toList() }
+    else if (!inCover() && dy < -12 && scrollTop() <= 24) {
+      fired = true; e.preventDefault(); toCover()
+    }
+  }, { passive: false })
+
+  // 减少动态效果：直接以列表态呈现
+  if (reduce) {
+    document.body.classList.remove('view-cover')
+    document.body.classList.add('view-list')
+  }
+}
+
+/* ---------- 页面切换转场：遮罩淡入 → 跳转 → 新页淡出 ---------- */
+function initPageTransitions() {
+  const veil = document.createElement('div')
+  veil.className = 'page-veil'
+  veil.id = 'pageVeil'
+  document.body.appendChild(veil)
+
+  // 入场：双 rAF 确保初始不透明先绘制，再淡出
+  requestAnimationFrame(() => requestAnimationFrame(() => veil.classList.add('hidden')))
+
+  // 浏览器后退从 bfcache 恢复时，清掉覆盖态让遮罩退场
+  addEventListener('pageshow', (e) => {
+    if (e.persisted) veil.classList.remove('hidden')
+  })
+
+  // 拦截站内页面链接：淡入遮罩后再跳转
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const a = e.target.closest('a[href]')
+    if (!a || a.target === '_blank' || a.hasAttribute('download')) return
+    let url
+    try { url = new URL(a.href, location.href) } catch (err) { return }
+    if (url.origin !== location.origin || !/\.html$/.test(url.pathname)) return
+    // 同页锚点不拦截
+    if (url.pathname === location.pathname && url.search === location.search && url.hash) return
+
+    e.preventDefault()
+    veil.classList.remove('hidden')   // 淡入盖住旧页
+    setTimeout(() => { location.href = url.href }, 320)
+  })
+}
+
+/* ---------- 代码块复制（事件委托，兼容动态渲染） ---------- */
+const COPY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+const OK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>'
+const FAIL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+
+function initCodeCopy() {
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.code-copy')
+    if (!btn) return
+    const code = btn.parentElement?.querySelector('code')
+    if (!code) return
+    let ok = false
+    try {
+      await navigator.clipboard.writeText(code.textContent)
+      ok = true
+    } catch (err) {
+      // 非安全上下文或权限拒绝时降级到旧方案
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = code.textContent
+        ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0'
+        document.body.appendChild(ta)
+        ta.select()
+        ok = document.execCommand('copy')
+        ta.remove()
+      } catch (e2) { ok = false }
+    }
+    btn.innerHTML = ok ? OK_ICON : FAIL_ICON
+    btn.classList.remove('done', 'fail')
+    btn.classList.add(ok ? 'done' : 'fail')
+    btn.setAttribute('aria-label', ok ? '已复制' : '复制失败')
+    clearTimeout(btn._t)
+    btn._t = setTimeout(() => {
+      btn.innerHTML = COPY_ICON
+      btn.classList.remove('done', 'fail')
+      btn.setAttribute('aria-label', '复制代码')
+    }, 1600)
+  })
+}
+
+/* ---------- 启动 ---------- */
+/* ---------- 文章页：下滑后标题/日期移入顶部磨砂条 ---------- */
+function initArticleDock() {
+  const bar = $('#articleBar')
+  const head = $('#article .article-head')
+  const h1 = head?.querySelector('h1'), meta = head?.querySelector('.article-meta')
+  const x = $('#barX'), t = $('#barTitle'), d = $('#barDate')
+  if (!bar || !head || !h1 || !meta || !x || !t || !d) return
+  t.textContent = h1.textContent.trim()
+  d.textContent = meta.textContent.trim()
+  let docked = false, busy = false
+
+  // 静止位用 offset* 量（不受 transform 影响）；起点用实时 rect
+  function offsets(on) {
+    const restX = bar.offsetLeft + x.offsetLeft
+    const restT = bar.offsetTop + x.offsetTop + t.offsetTop
+    const restD = bar.offsetTop + x.offsetTop + d.offsetTop
+    const r1 = h1.getBoundingClientRect(), r2 = meta.getBoundingClientRect()
+    // 去程的起飞点不取「事件到达时的标题位置」：滚轮一档 ~100px 的单帧跳变会把标题
+    // 推过停靠位（起手偏移翻负 → 向下），触控板逐格滚又让起手忽高忽低。
+    // 改成回溯到标题越过触发线的那一格位置（lift = 越过的距离），起手姿势恒定：
+    // 标题贴着触发线、日期同步上抬，永远在栏位下方 → 副本必先向上飞。
+    // 回程要落到标题此刻的真实位置，不做回溯。
+    const lift = on ? Math.max(0, line() - r1.top) : 0
+    return { dx: r1.left - restX, dyT: r1.top + lift - restT, dyD: r2.top + lift - restD }
+  }
+  function glide(on) {
+    if (busy) return
+    busy = true
+    const o = offsets(on)
+    document.body.classList.add('post-arm')          // 关过渡，写入起点
+    x.style.setProperty('--bar-dx', o.dx + 'px')
+    t.style.setProperty('--bar-dy', o.dyT + 'px')
+    d.style.setProperty('--bar-dy', o.dyD + 'px')
+    void x.offsetWidth                              // 强制刷新：起点无过渡落位
+    requestAnimationFrame(() => {
+      busy = false
+      docked = on
+      document.body.classList.remove('post-arm')
+      document.body.classList.toggle('post-docked', on)
+      document.body.classList.toggle('post-free', !on)
+    })
+  }
+  // 触发线：磨砂条 80% 高度。锚「标题顶边」而非「标题整体没入」——
+  // 旧规则 head.bottom <= 条下沿+8 要滚到 ~107px 才触发，而标题在 ~75px 处就越过栏位，
+  // 起手偏移已翻负，向上运动变成向下，观感成了「先下后左」。
+  // 抬高到 80% 让竖 leg 有 ~46px 行程，先上后左才看得见。
+  const line = () => (bar.offsetTop + bar.offsetHeight) * 0.8
+  function tick() {
+    const r1 = h1.getBoundingClientRect()            // 正文标题实时位置
+    const arm = line()
+    // 回顶兜底：scrollTop 触顶（<=16px）时无条件解锁。本地三视口复现「回顶不消失」
+    // 全部失败（末态均 post-free），但实机惯性/回弹滚动可能把末态停在 docked——
+    // 用滚动位置而非标题位置做硬兜底，回到顶部就必然消失
+    const atTop = scroller === window ? scrollY <= 16 : scroller.scrollTop <= 16
+    // 回程留 14px 回差，避免停在触发线附近反复上锁/解锁
+    const on = atTop ? false : (docked ? r1.top <= arm + 14 : r1.top <= arm)
+    if (on !== docked) glide(on)
+  }
+  let raf = 0
+  // 滚动宿主迁移：页面滚动改在 .page-scroll 上（视口级滚动条去不掉两端 ▲▼），
+  // window 的 scroll 事件不再触发，改监听宿主元素
+  const scroller = document.querySelector('.page-scroll') || window
+  scroller.addEventListener('scroll', () => {
+    if (raf) return
+    raf = requestAnimationFrame(() => { raf = 0; tick() })
+  }, { passive: true })
+  addEventListener('resize', rafThrottle(tick))
+  if (document.fonts?.ready) document.fonts.ready.then(tick)
+  tick()
+}
+
+async function boot() {
+  const page = document.body.dataset.page
+  initPrefs()
+  initPageTransitions()
+  buildChrome()
+  initDrawer()
+  initSettings()
+  initCodeCopy()
+  try {
+    const data = await loadData()
+    fillDrawer(data)
+    if (page === 'home') renderList(data)
+    else if (page === 'post') renderPost(data)
+    else if (page === 'about') renderAbout(data)
+
+    if (page === 'home' && data.site?.title) document.title = data.site.title
+    const year = $('#year')
+    if (year) year.textContent = new Date().getFullYear()
+
+    if (page === 'home') { initGreeting(); initHeroAnimation() }
+    else if (page === 'post') initArticleDock()
+  } catch (e) {
+    const box = $('#posts') || $('#article') || $('#about')
+    if (box) box.innerHTML = `<div class="empty">内容加载失败：${esc(e.message)}<br><br>请确认 posts.json 存在且格式正确。</div>`
+  }
+}
+
+boot()

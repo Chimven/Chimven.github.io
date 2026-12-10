@@ -94,16 +94,23 @@ function mdToHtml(src) {
 let cache = null
 async function loadData() {
   if (cache) return cache
-  let last = null
-  for (let i = 0; i < 3; i++) {          // CDN 偶发 5xx/网络抖动：连试三次再认输
-    try {
-      const res = await fetch('posts.json', { cache: 'no-cache' })
-      if (!res.ok) throw new Error('HTTP ' + res.status)
-      cache = await res.json()
-      break
-    } catch (e) { last = e; await new Promise(r => setTimeout(r, 400 * (i + 1))) }
+  let raw = null
+  // 构建产物把数据直接内联进 <script id="posts-data">，省掉一次 posts.json 请求
+  const el = document.getElementById('posts-data')
+  if (el) { try { raw = JSON.parse(el.textContent) } catch (e) { raw = null } }
+  if (!raw) {
+    let last = null
+    for (let i = 0; i < 3; i++) {        // CDN 偶发 5xx/网络抖动：连试三次再认输
+      try {
+        const res = await fetch('posts.json', { cache: 'no-cache' })
+        if (!res.ok) throw new Error('HTTP ' + res.status)
+        raw = await res.json()
+        break
+      } catch (e) { last = e; await new Promise(r => setTimeout(r, 400 * (i + 1))) }
+    }
+    if (!raw) throw new Error('posts.json 加载失败（' + (last && last.message) + '）')
   }
-  if (!cache) throw new Error('posts.json 加载失败（' + (last && last.message) + '）')
+  cache = raw
   // 置顶优先，其余按日期倒序
   cache.posts = (cache.posts || []).slice().sort((a, b) => {
     if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1

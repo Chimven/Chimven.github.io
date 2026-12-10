@@ -1941,3 +1941,29 @@ M.Chinven@outlook.com
 ### 验证
 - 本地（http.server 8402 + chrome 9229，nk-post6.mjs）：post.html?slug=dsh-remote-control errs []；pre 块 5（路径图+3 段代码块+FAQ 代码）；正文含 37892/WebRTC；FAQ 标题渲染正常；prose 高度 4891；title 正确。截全页长图（900x5000，Emulation.setDeviceMetricsOverride）渲染无断裂：nkk nk-post6.png / nk-post6b.png。
 - assets/app.js:100 fetch('posts.json', { cache: 'no-cache' })——posts.json 无需 ?v 缓存刷新。
+## 2026-12-11 00:05 — 装载性能重构：src 源码化 + build.mjs 构建链（m14760）
+
+### 需求
+用户：「性能优化太差了」。背景：之前所有编辑都就地改根目录文件，style.css 里两枚字体是 base64 data URI（CSS 618KB，每页 render-blocking），冷加载每页 ~717KB（about 824KB），FCP 612ms。
+
+### 实现
+- **布局源码化**：`git mv` 8 个文件到 `src/` 同名路径；`src/assets/style.css` 两枚 base64 字体行换成 `url("fonts/AnthropicSerif.woff2")` / `url("fonts/NotoSerifSC.woff2")`（632728→44675 字符）；三页 HTML 剥离 `?v=20261209e`。
+- **构建链（tools/，零 npm 依赖）**：
+  - `tools/subset_fonts.py`：按 posts.json+app.js+三 HTML 实际码位子集化 tools/fonts/ 原始字体 → AnthropicSerif 161KB→128.4KB、NotoSerifSC 1.6MB→308.4KB。fontTools 4.63 里 `Subsetter(options).populate().subset()` 链式调用已坏，须分三步。
+  - `tools/image_assets.py`：avatar 1080→256 JPEG q84（144.5KB→18.6KB）；favicon 64px 超椭圆（n=4.5 逐行解析 x 截距 + 8x 超采 + FASTOCTREE 96 色量化 PNG 2888B / base64 3852 字符）。
+  - `tools/build.mjs`：清 tools/.build → 跑两个 py → 删根目录旧产物 → `assets/fonts/<fam>.<hash16>.woff2`、CSS 替换字体 URL 后保守 minifyCss → `assets/style.<hash>.css`、app.js 原样 `assets/app.<hash>.js`、`avatar.<hash>.jpg`（posts.json 数据里 site.avatar 同步改写）→ 四页 html：favicon 替换、stylesheet 链前插两枚 `<link rel=preload crossorigin>`、app.js 哈希化、index/post/about 注入 `<script type="application/json" id="posts-data">`（转义 < \u003C 与 U+2028/2029）→ minifyHtml（split 保护 script/pre/textarea/style 后压空白）。产物全部内容哈希命名。
+- **app.js loadData() 补丁**：优先 `document.getElementById('posts-data')` JSON.parse，失败回退原 fetch('posts.json') 三次重试；置顶+日期倒序对两条路径统一。
+- **文档**：README 目录结构/字体/部署段改写为 src→build→产物；DEPLOY.md 新增「零、构建发布产物」；.gitignore 加 tools/.build/；删除旧工具 tools/subset-fonts.py（被 subset_fonts.py 取代）。
+- **产物**（根目录，已提交）：合计 664KB / 9 文件。每页冷加载 index 717→520KB、post 717→520KB、about 824→539KB；posts.json 请求取消。
+
+### 验证
+- CDP（http.server 8000 + chrome headless 9224，Temp/verify.mjs）：三页 0 console error / 0 exception；双字体 document.fonts 均 loaded（Anthropic Serif + Noto Serif SC）；index 渲染 3 张 post-card、首卡带 pin；hero 两态合成 wheel 验证：cover→list（.title-x matrix(1,0,0,1,0,0)、main opacity 1、greeting 0、body view-list）→回封面（main 0、greet 1、view-cover）；post 正文 proseLen 12715；about avatar 指向 assets/avatar.3da54c11049cfdec.jpg；favicon 3874 字符。
+- 性能（8x CPU 节流，chr-perf4 冷缓存）：index idle FCP 680ms（旧基线 612 为挂载态口径不同，热缓存 CDP 实测 108ms）/ post idle 180ms / post 滚动 st=5001 frames n=146 avg 16.7 p95 18.3 max 20.6 missed22=0 / about idle 1332ms；longtask 全 0，运行时流畅度与旧版一致。
+- 热缓存 FCP：index 108 / post 220 / about 152ms（旧 612/612/56）。
+
+### 踩坑
+- ops_bash 里 chrome 启动路径带空格必须整体加引号（`"C:/Program Files/Google/Chrome/Application/chrome.exe"`），`/c/Program\ Files...` 转义失效（niu: line 1: /c/Program: No such file or directory）。
+- wsclient.mjs 的 wsConnect 只暴露 send()、无事件订阅，收集 console 错误须自写 ws 客户端（node:http upgrade + 帧编解码）。
+- CDP /json/new 现代 Chrome 要 HTTP PUT 打开 target，再连返回的 webSocketDebuggerUrl；GET 直接 ws 连 /json/new 会挂住。
+- PerformanceResourceTiming 在同 user-data-dir 下跨 target 走磁盘缓存，transferSize 读数为 0，冷/热要分清。
+- http.server 会话结束后可能被回收，性能脚本须自带 ensure8000()（HEAD 探活 + 重拉）。

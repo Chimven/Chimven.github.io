@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+/* 博客构建：src/ 手写源 -> 根目录发布产物（GitHub Pages 直接用的就是根目录）。
+ *
+ * 产物（均在根目录，hash 命名即长期缓存）：
+ *   index.html / post.html / about.html / 404.html  最小化 + 内联数据 + favicon
+ *   assets/style.<hash>.css                          CSS（字体引用改为 hash 文件）
+ *   assets/app.<hash>.js                             app.js 原样拷贝
+ *   assets/avatar.<hash>.jpg                         1080 -> 256 重压缩
+ *   assets/fonts/AnthropicSerif.<hash>.woff2         按站点实际字符子集化
+ *   assets/fonts/NotoSerifSC.<hash>.woff2            同上
+ *
+ * 依赖：Node >= 18 + Python(fonttools/brotli/PIL)。零 npm 包。
+ * 用法：node tools/build.mjs
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+
+const ROOT = path.resolve(import.meta.dirname, '..')
+const SRC = path.join(ROOT, 'src')
+const TMP = path.join(ROOT, 'tools', '.build')
+const OUT = ROOT
+
+const sha8 = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16)
+
+/* ---------------- CSS 压缩（保守：不动 calc()/字符串/相邻选择器空格） ---------------- */
+function minifyCss (css) {
+  css = css.replace(/\/\*[\s\S]*?\*\//g, '')          // 去注释
+  let out = '', i = 0, str = null, paren = 0, last = ''
+  while (i < css.length) {
+    const c = css[i]
+    if (str) { out += c; if (c === '\\') out += css[++i]; else if (c === str) str = null; i++; last = c; continue }
+    if (c === '"' || c === "'") { str = c; out += c; i++; last = c; continue }
+    if (/\s/.test(c)) {
+      let j = i; while (j < css.length && /\s/.test(css[j])) j++
+      const next = css[j] || ''
+      if (paren > 0 || (last && !'{};:,>'.includes(last)) && (next && !'{};:,>'.includes(next))) out += ' '
+      i = j; continue
+    }
+    if (c === '(') paren++
+    if (c === ')') paren--
+    out += c; last = c; i++
+  }
+  return out.replace(/\s*([{};,:>])\s*/g, '$1').trim()
+}
+
+/* ---------------- HTML 压缩（保护 script/pre/textarea/style 内容原样） ---------------- */
+function minifyHtml (html) {
+  const parts = html.split(/(<(script|pre|textarea|style)[\s>][\s\S]*?<\/\2>)/gi)
+  const squeeze = (s) => s.replace(/\s+/g, ' ').replace(/>\s+</g, '><')
+  return parts.map((p, idx) => idx % 3 === 1 ? p : squeeze(p)).join('').trim()
+}
+
+function jsonForHtml (obj) {
+  return JSON.stringify(obj).replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+}
+
+function rmrf (p) { fs.rmSync(p, { recursive: true, force: true }) }
+
+function main () {
+  rmrf(TMP); fs.mkdirSync(TMP, { recursive: true })
+
+  // 1) 图片与字体（python 助手）
+  execFileSync('python', [path.join(ROOT, 'tools/image_assets.py'), path.join(SRC, 'assets'), TMP], { stdio: 'inherit' })
+  execFileSync('python', [path.join(ROOT, 'tools/subset_fonts.py'), SRC, TMP], { stdio: 'inherit' })
+
+  // 2) 哈希资产：清掉旧的根目录产物再重建
+  rmrf(path.join(OUT, 'assets'))
+  for (const f of ['index.html', 'post.html', 'about.html', '404.html', 'posts.json', 'avatar.jpg']) {
+    fs.rmSync(path.join(OUT, f), { force: true })
+  }
+  fs.mkdirSync(path.join(OUT, 'assets', 'fonts'), { recursive: true })
+
+  const report = []
+  const emit = (rel, bytes) => report.push([rel, bytes])
+
+  // 3) 字体文件落地（+hash）
+  const fontHash = {}
+  for (const fam of ['AnthropicSerif', 'NotoSerifSC']) {
+    const buf = fs.readFileSync(path.join(TMP, fam + '.woff2'))
+    const h = sha8(buf)
+    const name = fam + '.' + h + '.woff2'
+    fs.writeFileSync(path.join(OUT, 'assets', 'fonts', name), buf)
+    fontHash[fam] = h
+    emit('assets/fonts/' + name, buf.length)
+  }
+
+  // 4) CSS
+  let css = fs.readFileSync(path.join(SRC, 'assets', 'style.css'), 'utf8')
+  css = css.replace(/url\("fonts\/(AnthropicSerif|NotoSerifSC)\.woff2"\)/g,
+    (_, fam) => 'url("fonts/' + fam + '.' + fontHash[fam] + '.woff2")')
+  const cssBuf = Buffer.from(minifyCss(css), 'utf8')
+  const cssName = 'style.' + sha8(cssBuf) + '.css'
+  fs.writeFileSync(path.join(OUT, 'assets', cssName), cssBuf)
+  emit('assets/' + cssName, cssBuf.length)
+
+  // 5) app.js 原样拷贝
+  const appBuf = fs.readFileSync(path.join(SRC, 'assets', 'app.js'))
+  const appName = 'app.' + sha8(appBuf) + '.js'
+  fs.writeFileSync(path.join(OUT, 'assets', appName), appBuf)
+  emit('assets/' + appName, appBuf.length)
+
+  // 6) 头像（数据里的引用换成哈希名）
+  const avBuf = fs.readFileSync(path.join(TMP, 'avatar.jpg'))
+  const avName = 'avatar.' + sha8(avBuf) + '.jpg'
+  fs.writeFileSync(path.join(OUT, 'assets', avName), avBuf)
+  emit('assets/' + avName, avBuf.length)
+
+  const data = JSON.parse(fs.readFileSync(path.join(SRC, 'posts.json'), 'utf8'))
+  if (data.site && typeof data.site.avatar === 'string' && data.site.avatar && !/^(data:|https?:)/.test(data.site.avatar)) {
+    data.site.avatar = 'assets/' + avName
+  }
+
+  // 7) favicon
+  const faviconB64 = fs.readFileSync(path.join(TMP, 'favicon.txt'), 'utf8').trim()
+  const faviconLink = '<link rel="icon" type="image/png" href="data:image/png;base64,' + faviconB64 + '">'
+
+  // 8) 三个主页面 + 404
+  const fontPreload = (fam) => '<link rel="preload" href="assets/fonts/' + fam + '.' + fontHash[fam] + '.woff2" as="font" type="font/woff2" crossorigin>'
+  for (const page of ['index.html', 'post.html', 'about.html', '404.html']) {
+    let html = fs.readFileSync(path.join(SRC, page), 'utf8')
+    html = html.replace(/<link rel="icon"[^>]*>/, faviconLink)
+    html = html.replace(/<!--\s*字体已 base64 内嵌[\s\S]*?-->\s*/, '')
+    html = html.replace(/(<link rel="stylesheet" href="assets\/style\.css"[^>]*>)/,
+      (m) => fontPreload('AnthropicSerif') + fontPreload('NotoSerifSC') + m.replace('assets/style.css', 'assets/' + cssName))
+    html = html.replace(/<script src="assets\/app\.js"><\/script>/,
+      '<script src="assets/' + appName + '"></script>')
+    if (page !== '404.html') {
+      html = html.replace('</head>', '<script type="application/json" id="posts-data">' + jsonForHtml(data) + '</script></head>')
+    }
+    const buf = Buffer.from(minifyHtml(html), 'utf8')
+    fs.writeFileSync(path.join(OUT, page), buf)
+    emit(page, buf.length)
+  }
+
+  const pad = Math.max(...report.map((r) => r[0].length))
+  for (const [rel, bytes] of report) console.log('  ' + rel.padEnd(pad) + '  ' + (bytes / 1024).toFixed(1) + ' KB')
+  const total = report.reduce((a, r) => a + r[1], 0)
+  console.log('== build ok: ' + (total / 1024).toFixed(1) + ' KB, ' + report.length + ' files ==')
+}
+
+main()

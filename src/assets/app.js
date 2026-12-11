@@ -197,18 +197,6 @@ const ICONS = {
 }
 
 function buildChrome() {
-  // 液态玻璃畸变滤镜：湍流噪声 + 位移贴图，让玻璃边缘产生折射扭曲
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  svg.setAttribute('width', '0'); svg.setAttribute('height', '0')
-  svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none'
-  svg.innerHTML = `<defs>
-    <filter id="liquid-distort" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="7" result="noise"/>
-      <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-  </defs>`
-  document.body.appendChild(svg)
-
   // 悬浮按钮：左上集合 / 右上设置 / 右上关于
   // 文章页：左上角换成「返回集合页」的 < 形箭头（与关于页返回首页同构）；其它页仍是集合三横
   const onPost = document.body.dataset.page === 'post'
@@ -950,25 +938,6 @@ function initArticleDock() {
   tick()
 }
 
-/* ---------- 磨砂玻璃图层预热 ---------- */
-/* Chrome 首次真正合成一块 backdrop-filter 玻璃时要现建图层与模糊缓冲：文章顶栏首次
-   停靠实测掉 67–75ms 单帧（紧跟 46ms），首页封面首次进列表 58ms——都发生在第一次
-   切换的那一帧（240Hz 屏 = 一次可见停顿）。加载后趁空闲把这两处玻璃以 0.4% 不透明度
-   画两帧（style.css 末尾「首次切换预热」），图层与模糊缓冲就绪，真实切换不再现建。
-   只加 body.warm 两帧、不碰任何状态类，用户首个操作也不会被回滚。 */
-function warmGlassLayers() {
-  const page = document.body.dataset.page
-  if (page !== 'home' && page !== 'post') return
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  setTimeout(() => {
-    const cls = document.body.classList
-    // 已在目标态（已进列表 / 已停靠）说明玻璃层早建好了，此时再 warm 反而会闪一下
-    if (page === 'home' ? !cls.contains('view-cover') : cls.contains('post-docked')) return
-    cls.add('warm')
-    requestAnimationFrame(() => requestAnimationFrame(() => cls.remove('warm')))
-  }, page === 'home' ? 1100 : 700)   // 首页等标题淡入（.8s + 延迟 .1s）走完再预热，不抢帧
-}
-
 /* ---------- 预热磨砂玻璃图层 ----------
    Chrome 第一次真正合成一块 backdrop-filter 玻璃时要现建图层和模糊缓冲：文章页顶栏
    首次停靠实测掉 67–75ms 单帧（紧跟 46ms）、首页封面首次进列表掉 58ms，240Hz 屏上
@@ -1015,7 +984,6 @@ async function boot() {
 
     if (page === 'home') { initGreeting(); initHeroAnimation() }
     else if (page === 'post') initArticleDock()
-    warmGlassLayers()
     warmGlassLayers()
   } catch (e) {
     const box = $('#posts') || $('#article') || $('#about')

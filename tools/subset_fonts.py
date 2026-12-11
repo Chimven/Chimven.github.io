@@ -69,13 +69,14 @@ def unicodes(family):
 
 
 def subset(data, family):
-    font = TTFont(io.BytesIO(data))
+    font = TTFont(io.BytesIO(data), recalcTimestamp=False)
     opts = Options()
     opts.flavor = "woff2"
     opts.layout_features = ["*"]
     opts.hinting = False
     opts.notdef_outline = True
     opts.drop_tables = ["DSIG"]
+    opts.recalc_timestamp = False  # 不写 head.modified=now，否则每次构建 hash 都变
     subsetter = Subsetter(options=opts)
     subsetter.populate(unicodes=unicodes(family))
     subsetter.subset(font)

@@ -2044,3 +2044,39 @@ M.Chinven@outlook.com
 - split 陷阱：正则每多一个捕获组，split 结果数组就多一列；用捕获组做分段保护时，要么非捕获组 + 奇偶下标，要么占位符替换，不能混。
 - 截图能发现代码审查漏掉的问题：一行 16px 小字在 1440 宽图里不显眼，但读一次 innerText 就现形。
 
+## 2026-12-12 00:4x — 关闭态弹层退出绘制：关于页滚动 CPU 减半、封面空闲掉帧归零（m16352–m16472）
+
+### 需求
+承上一条「提升帧率」：用户仍觉得「一卡一卡」。这一轮把滚动路线上的**每帧成本**逐项测出来消掉，且视觉不得有可察觉变化。
+
+### 诊断（先证明，再改）
+- 关掉 GPU 走软件合成（--disable-gpu --disable-gpu-compositing，DPR2、1440×900）后：关于页滚动 150 帧里 **64 帧 >25ms、CPU 1.07 核**；首页封面空闲 15/120 帧、1.82 核。这是「掉帧」的真实来源。
+- 逐层隐藏定因：只给 `.links/.fab` 去玻璃仍 45 帧 / 1.076 核；而 `#drawerBd,#settingsBd,.sheet,.drawer{display:none}` → **0 帧、0.46–0.62 核**。真凶是**关闭态的弹层还留在绘制树里**：它们只写了 `opacity:0` / `pointer-events:none`，于是页面每滚一帧都要为两张全屏遮罩重做 `backdrop-filter` 的整页读回。
+- 弹层「首次打开」的巨帧是另一回事：把 `.sheet-bd` 的 blur 换成 `brightness(1.01)` 仍 83–100ms、把动画关掉仍 100ms ⇒ 付费的是**全屏 backdrop-filter 的首次出图**，不是模糊半径；把滤镜挪到不重绘的伪元素也无效（Chrome 在容器重绘时照样重建）。
+
+### 实现
+- `src/assets/style.css`：`.drawer-bd / .drawer / .sheet` 关闭态加 `visibility:hidden`，并用**延迟的 visibility 过渡**保住滑出/淡出：`transition: opacity .3s, visibility 0s .3s`（抽屉 .42s、面板 .44s），`.show` 里覆写为 `visibility 0s 0s` 让打开立即可见。
+- 去掉 `.sheet-bd` 的 `backdrop-filter: blur(2px)`（保留 13% 压暗）：有/无该层模糊的像素比对 mean 0.12/255、p99 1、差值 >2 的像素占 0.58%，肉眼不可见。抽屉遮罩的 `blur(4px)` 同法测出 mean 1.6 / p99 56、>8 的像素 3.6% ⇒ **可见，按「视觉不能减弱」保留**。
+- `src/assets/app.js`：删掉无引用的 `#liquid-distort` SVG 滤镜（feTurbulence + feDisplacementMap）与重复定义的 warmGlassLayers / 重复的第二次调用。
+- `tools/subset_fonts.py`：`TTFont(..., recalcTimestamp=False)`。原先每次构建都写 `head.modified=now` → 字体 hash 每次都变 → CSS 引用的字体名变 → CSS hash 变 → **长缓存全失效**；现在连续两次构建产物字节一致（已 md5 核对）。
+
+### 验证（DPR=2 1440×900，每场景 2 次取中位，URL 全带 `?cb=` 破缓存）
+| 场景 | 改前 | 改后 |
+|---|---|---|
+| about_scroll | 64/150 帧 >25ms、1.07 核 | **0 帧、0.52 核**（p95 16.7） |
+| home_cover_idle | 15/120、1.82 核 | **0 帧、0.41 核** |
+| home_scroll / post_scroll | — | 0.12 / 0.15 核 |
+| sheet_open | 7 帧 @116.7 | 9–10 帧 @33.4（面板自身模糊层首建，≈667k device px） |
+| drawer_open | 7 帧 @100–116 | 仍 7–8 帧 @100–116.7、0.53–0.60 核（全屏 blur4 首次出图，固有） |
+| slider_drag | DPR2 曾超时 | 21/120 帧（p95 33.4、max 49.9）、1.33 核 |
+
+- `Temp/verify4.mjs`（DPR1，三页）：0 console error / 0 exception；抽屉开→关后 `visibility:hidden` 且 `left=-387.6`；文章顶栏停靠 opacity 1；设置面板关后 hidden；关于页 `.links` 仍 fixed。
+- 8 张截图逐页核对：封面、列表、抽屉（380px + 右侧压暗 blur4）、文章顶栏、停靠态、设置面板短/长、关于页，与改前一致。
+- 产物：style.eecab8bf9df09d24.css、app.b2cb2725e75ac78b.js、AnthropicSerif.8f04da9d6feccbd0.woff2、NotoSerifSC.3cc984d66819fc48.woff2，合计 677.3KB / 9 文件。
+
+### 踩坑
+- **python http.server 的启发式缓存会骗人**：它只发 Last-Modified、不发 Cache-Control，Chrome 复用持久 profile 时把旧 HTML/旧 CSS 直接喂回来，测出与改前**完全相同**的数字，一度误判「修复无效」。此后所有导航 URL 一律 `?cb=Date.now()`，对比实验前先确认真的拿到了新文件。
+- 全屏 backdrop-filter 的成本与半径无关，换 `brightness(1.01)` 也是同等付费；`will-change` / `contain` / 定格帧截图（HeadlessExperimental 在 Chrome 158 已移除）都救不了首建。
+- 改 `src/posts.json`（整份是一行长 JSON，换行全靠 `\n` 转义）时插入真实换行 → `SyntaxError: Bad control character in string literal in JSON at position 1729`；修法是把该处换行写成 `\` + `n` 两个字符。教训：**在不透明的长 JSON 里编辑文本，先确认写入的是转义序列**。
+
+

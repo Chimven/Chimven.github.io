@@ -689,9 +689,15 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 .drawer-bd {
   position: fixed; inset: 0; z-index: 88;
   background: rgba(42,36,30,.30); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  opacity: 0; pointer-events: none; transition: opacity .3s;
+  /* 关闭态必须 visibility:hidden：只写 opacity:0 的元素仍会每帧重做全屏模糊，
+     软光栅下就是滚动卡顿的主因。visibility 延迟 .3s 切换以保留淡出动画。 */
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .3s, visibility 0s .3s;
 }
-.drawer-bd.show { opacity: 1; pointer-events: auto; }
+.drawer-bd.show {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity .3s, visibility 0s 0s;
+}
 .drawer {
   position: fixed; top: 0; left: 0; bottom: 0; z-index: 90;
   width: min(88vw, 380px);
@@ -699,11 +705,15 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   background: var(--bg);
   box-shadow: none;               /* 收起时无阴影，避免向右投射到屏幕左边缘 */
   transform: translateX(-102%);
-  transition: transform .42s cubic-bezier(.32,.72,0,1), box-shadow .42s;
+  visibility: hidden;   /* 收起态完全不绘制，移出屏幕的面板不吃合成/模糊开销 */
+  transition: transform .42s cubic-bezier(.32,.72,0,1), box-shadow .42s, visibility 0s .42s;
   overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: calc(var(--safe-t) + 30px) 24px calc(var(--safe-b) + 40px);
 }
-.drawer.show { transform: none; box-shadow: 14px 0 48px rgba(60,45,30,.18); }
+.drawer.show {
+  transform: none; box-shadow: 14px 0 48px rgba(60,45,30,.18); visibility: visible;
+  transition: transform .42s cubic-bezier(.32,.72,0,1), box-shadow .42s, visibility 0s 0s;
+}
 .drawer-title {
   display: inline-block;
   font-family: var(--serif); font-size: 25px; font-weight: 600;
@@ -748,11 +758,18 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   position: fixed; inset: 0; z-index: 95;
   display: flex; align-items: flex-end; justify-content: center;
   pointer-events: none;   /* 面板用位移滑入，不做整体淡入 */
+  /* 关闭态 visibility:hidden：全屏遮罩（blur 2px）与面板（blur 10px）不再参与绘制，
+     否则滚动时每帧都要对整页内容重做模糊。延迟 .44s 切换，让面板滑出动画完整可见。 */
+  visibility: hidden;
+  transition: visibility 0s .44s;
 }
-.sheet.show { pointer-events: auto; }
+.sheet.show { pointer-events: auto; visibility: visible; transition: visibility 0s 0s; }
 .sheet-bd {
+  /* 只压暗、不做 backdrop-filter：全屏 backdrop-filter 在软光栅下要整页重新出图，
+     实测每次打开固定产生 1 帧 83–116ms 的停顿（换成 brightness(1.01) 同样付费，
+     说明成本来自整页读回而非模糊核）。13% 不透明度下的 2px 模糊用像素对比验证为
+     不可见：去模糊前后均值差 0.12/255、99 分位 1/255。文字边缘 0.6% 像素有差。 */
   position: absolute; inset: 0; background: rgba(42,36,30,.13);
-  backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
   opacity: 0; transition: opacity .3s;
 }
 .sheet.show .sheet-bd { opacity: 1; }

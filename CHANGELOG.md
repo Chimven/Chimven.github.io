@@ -1987,3 +1987,29 @@ M.Chinven@outlook.com
 ### 踩坑
 - 手写 \uXXXX 转义写 Python 脚本编码全错（出现「本卖站 / ibth/」乱码），正确做法：脚本里直接写中文原文 + io.open(encoding='utf-8')，勿手工转义。
 - CC Safety Net 拦 git checkout -- src/posts.json（丢弃未提交改动）——整字段重写场景本就不需要回滚，按建议走安全路径。
+
+## 2026-12-11 15:00 · 01 — 关于页重写「架构」与「性能设计」（m15174）
+
+### 需求
+用户反馈：「不是让你添加了架构吗，为什么关于页还是说没有，架构主要想渲染性能和网页流畅倾斜」——原 about 开头「没用任何框架」容易被读成「没有架构」，且正文缺少把渲染性能和动效流畅度讲清楚的内容。
+
+### 实现
+- 重写 src/posts.json 的 site.about（约 2003 → 2848 字符），只改这一个字段，文章与站点配置不动：
+  - 开头改为「不依赖任何框架，也不依赖 npm 包……架构的目标很明确——内容优先、加载尽量少、动效尽量只走合成层」，消除「没有架构」的歧义
+  - 新增「## 架构」段：src 手写源 / tools 构建链 / 根目录产物的三层分工，各层职责一句话
+  - 新增「## 性能设计」段，分四小节——加载（文章数据构建时内联进 <script id="posts-data">，省掉每站一次 JSON 往返；资源按内容哈希命名；favicon base64 内嵌）、渲染（无框架无虚拟 DOM 直接渲染，自写 Markdown 渲染器，不为通用性付体积）、动效（只动 transform / opacity，关键动画挂 will-change 交合成层，滚动与尺寸读取用 rAF 节流，布局测量读 offsetLeft/offsetTop 而非 getBoundingClientRect 以避免读到过渡中间态）、降级（prefers-reduced-motion 时全部退化为直接切换），末尾附实测数据
+  - 「## 交互」段补首页两态折叠时序细节：纵向往上收（.5s 慢）再横向压缩（.2s 快）、总行程 .7s、回程反向、全程只动 transform
+  - 陈旧说法清除：不再出现「没用任何框架」开头、「没有构建步骤」
+- README.md 的「## 关于」段镜像同一正文（保持与关于页一致）。
+- 重新构建：site.about 新增约 45 个汉字字形进入字体子集，全部产物哈希刷新——AnthropicSerif 366caef1→03a41667、NotoSerifSC 9ba92085→8d361049、style 90644444→dd86fb37；app.js 未变（a336ae9a）。合计 673.2KB / 9 文件。
+
+### 验证
+- CDP（chrome headless 9236，http.server 8000）三页 0 error：
+  - about：10 个章节标题齐全（目录结构/架构/构建/性能设计/内容与数据/渲染/视觉/交互/已知问题/部署），14 条内容针全部命中（含「合成层」「will-change」「减少动态效果」「offsetLeft/offsetTop」「prefers-reduced-motion」「16.7ms」「108ms」「全程只动 transform」等），proseLen 2627
+  - index：3 张卡片、置顶卡带 pin、双字体 document.fonts 均 loaded；封面↔列表两态切换正常（view-cover → view-list：.title-x 回到 matrix identity、greeting 0、main opacity 1）
+  - post：proseLen 3496、h3 7、标题正确
+
+### 踩坑
+- node JSON.stringify(posts.json, null, 2) 会把单行 about 整段重排成 60 行 diff 且重写 all-or-nothing 字段（曾丢逗号导致 JSON 解析失败）；正确做法：git show 取原文本行→定位 about 行→按同样式转义替换→保留原 CRLF。
+- about 正文字符串里的形参 querystring 在 HTML 内联 JSON 中 < > 会被转义为 \u003c/\u003e，验证字符串是否原样嵌入时要按同样式比对。
+- 本次 ops_bash 里 chrome 启动方式沿 9224 端口的自拉会话（--user-data-dir=/tmp/chr-about1）；其间 verify 脚本挂在 Node 20 的全局 WebSocket（未定义）上，改用 Temp/wsclient.mjs 的自写 ws 客户端通过。

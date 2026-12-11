@@ -10,64 +10,71 @@ Claude 风格 + Apple 液态玻璃，零 npm 依赖的静态站点：源码手�
 
 <!-- 以下是站点「关于页」的正文，数据源为 posts.json 的 site.about；关于页右上角「关于」按钮可看到同样的渲染效果 -->
 
-这个博客从零手写，没用任何框架。架构与交互完整交代如下。
+这个博客从零手写，不依赖任何框架，也不依赖 npm 包：源码在 src/，构建链在 tools/，根目录是构建产物。架构的目标很明确——**内容优先、加载尽量少、动效尽量只走合成层**。下面按目录结构、构建、性能、渲染、视觉、交互的顺序完整交代。
 
 ## 目录结构
 
-```
-blog/
-├── src/                    ← 源码（手写处，修改只改这里）
-│   ├── index.html         列表页
-│   ├── post.html          文章页（?slug=xxx）
-│   ├── about.html         关于页
-│   ├── 404.html           404 页
-│   ├── posts.json         站点信息 + 全部文章
-│   └── assets/
-│       ├── style.css      样式（液态玻璃）
-│       ├── app.js         渲染 + 手写 Markdown
-│       └── avatar.jpg     头像原图
-├── tools/                  ← 构建（零 npm 依赖：Node + Python）
-│   ├── build.mjs          总入口：子集化字体/压图 → 哈希命名 → 压缩 → 注入数据
-│   ├── subset_fonts.py    按实际码位子集化两枚衬线字体
-│   └── image_assets.py    头像压尺寸 + favicon 裁切
-└── （根目录 = 发布产物，由 build 生成、随仓库提交）
-    ├── index.html / post.html / about.html / 404.html
-    └── assets/style.<hash>.css、app.<hash>.js
-        avatar.<hash>.jpg、fonts/*.woff2
-```
+src/                  手写源（只编辑这里）
+├── index.html      列表页
+├── post.html       文章页（?slug=xxx）
+├── about.html      关于页
+├── 404.html        404 页
+├── posts.json      站点信息 + 全部文章
+└── assets/
+    ├── style.css   样式（液态玻璃）
+    ├── app.js      渲染 + 手写 Markdown
+    └── fonts/      原版全量 woff2
+tools/               构建链（Node + Python，零 npm 依赖）
+├── build.mjs       一键构建：子集字体、哈希命名、压缩、数据内联
+├── subset_fonts.py 按实际码位子集化字体
+└── image_assets.py 头像压缩 + favicon 生成
 
-> `posts.json` 在产物里不存在：构建时文章数据已内联进各页 `<script id="posts-data">`，省掉每站一次 JSON 请求；`src/` 直开时 app.js 仍会回退 fetch。
+## 架构
+
+三层分工：**src/ 手写**（HTML + CSS + 一个 JS，没有构建期框架）→ **tools/ 构建**（字体子集化、哈希命名、压缩、数据内联，Node + Python，零 npm 依赖）→ **根目录产物**（GitHub Pages 只服务这里）。编辑只发生在 src/，根目录任何文件都不手改。
+
+## 构建
+
+node tools/build.mjs：重新发布根目录。字体按站点实际用到的字符子集化（Anthropic Serif 161→128KB、思源宋体 1.6MB→308KB），全部资源改哈希文件名，压缩 CSS/HTML，文章数据内联进各页，字体 preload。每页渲染阻塞体积从 618KB 的 CSS 减到 32KB。发文章就是改 src/posts.json，再跑一次构建。
+
+## 性能设计
+
+- **加载**：文章数据构建时内联进各页 <script id="posts-data">，省掉每站一次 JSON 往返；资源按内容哈希命名，回访只走缓存；favicon 用 base64 内嵌，不产生额外请求。
+- **渲染**：没有框架、没有虚拟 DOM，app.js 直接渲染。Markdown 渲染器自己写，支持标题、粗斜体、行内代码、代码块、引用、有序/无序列表、分割线、链接、图片——够用就好，不为通用性付体积。
+- **动效**：所有动画只动 transform / opacity（不触发 reflow / repaint），关键动画挂 will-change 交给合成层；滚动与尺寸读取用 requestAnimationFrame 节流，布局测量读 offsetLeft/offsetTop 而不是 getBoundingClientRect，避免读到过渡中间态造成抖动。
+- **降级**：系统开启「减少动态效果」（prefers-reduced-motion）时，液态玻璃高光、首页两态折叠、遮罩淡入等动画全部退化为直接切换。
+- **实测**（Chrome CDP，8x CPU 节流）：文章页滚动 146 帧均值 16.7ms、p95 18.3ms、漏帧 0；全站长任务 0。热缓存 FCP：首页 108ms / 文章页 220ms / 关于页 152ms。
 
 ## 内容与数据
 
-所有内容集中在 `posts.json`：站点信息和文章数组。每篇文章是 `{ slug, title, date, tags, excerpt, content }`，正文用 Markdown 写。文章自动按日期倒序、算阅读时长、生成上一篇/下一篇；置顶篇由图钉标记排在前面。
+源数据都在 src/posts.json：站点信息和文章数组。每篇文章是 { slug, title, date, tags, excerpt, content }，正文用 Markdown 写。文章自动按日期倒序、算阅读时长、生成上一篇/下一篇；置顶篇由图钉标记排在前面。
 
 ## 渲染
 
-`app.js` 负责：读数据（构建产物走页内 `<script id="posts-data">`，`src/` 直开回退 `fetch('posts.json')`）、渲染页面、处理滚动与主题、注入右上角悬浮按钮。没有引入 Markdown 库，自己写了个小渲染器，支持标题、粗斜体、行内代码、代码块、引用、有序/无序列表、分割线、链接、图片。
+src/assets/app.js 负责渲染与交互：读数据（构建产物走页内嵌 JSON，直接打开 src/ 时回退 fetch posts.json，带三次重试）、渲染页面、处理滚动与主题、注入右上角悬浮按钮。
 
 ## 视觉
 
-- **字体**：英文用 Claude 官方的 Anthropic Serif；中文用思源宋体。构建时按「posts.json + app.js + 三个 HTML 的实际码位」子集化成两枚 woff2（Anthropic Serif 128KB / Noto Serif SC 308KB，原 1.6MB 的思源宋体整包则完全不再上线），配 `unicode-range` 按需加载，`preload` 提前抓。
-- **液态玻璃**：`backdrop-filter` 模糊与饱和、半透明渐变、边缘内高光、两团背景光晕、一条缓慢流动的高光带。设置面板与文章页顶栏都吃这套磨砂。
+- **字体**：英文用 Claude 官方的 Anthropic Sans / Serif；中文用思源宋体。原版全量在 tools/fonts/，构建时按实际码位子集化，配 unicode-range 按需加载，并在各页 <head> 里 preload。
+- **液态玻璃**：backdrop-filter 模糊与饱和、半透明渐变、边缘内高光、两团背景光晕、一条缓慢流动的高光带。设置面板与文章页顶栏都吃这套磨砂。
 - **文章页顶栏**：向下滚动后，标题与日期从正文位置飞入顶部，落在一条底部渐隐的磨砂条上；磨砂带比普通卡片更不透，正文不会透进按钮行。
 - **主题**：手动切换与跟随系统，颜色全走 CSS 变量。
-- **图标**：头像裁成超椭圆（squircle）favicon，base64 内嵌在各页 `<title>` 后，不产生额外请求。
+- **图标**：头像裁成超椭圆（squircle）favicon，构建时生成量化 PNG 后 base64 内联在各页 <title> 后，不产生额外请求。
 
 ## 交互
 
-- 首页大标题滚动后在「封面 ↔ 文章列表」两态间折叠过渡：两图层共享标题，先竖移后横飞、总行程 .7s，配跟随选择语言的英文问候语。
+- **首页两态折叠**：封面 ↔ 文章列表，两层共享同一个标题——纵向往上收（.5s 慢）再横向压缩（.2s 快），总行程 .7s，回程反向；正文同步淡入淡出，问候语随系统语言切换。全程只动 transform。
 - 左上角三横打开文章抽屉；右上角齿轮打开设置面板（主题三态 + 正文字号三态），面板有短 / 长两态高度；右上角叹号进 / 出关于页，页内会在「小房子 / 关于」之间切换图标。
 - 文章页页脚：分享胶囊一键复制当前链接，左侧圆钮可下载这篇文章的 Markdown 原文。
-- 全部偏好写进 `localStorage`，刷新即恢复。
+- 全部偏好写进 localStorage，刷新即恢复。
 
 ## 已知问题
 
-- **分享胶囊在个别桌面浏览器上不显示**：多为第三方扩展（广告拦截 / 内容屏蔽类，如 AdGuard）注入了按域名匹配的样式，把文章页底部这枚胶囊的左侧裁掉（手机与其他电脑均正常）。本地预览正常、发布到线上后不显示，也是同一个原因——过滤规则只按域名生效。此时打开 `edge://extensions`，对该站点「暂停 / 关闭」这类扩展后刷新页面；或直接开一个 InPrivate 窗口（默认不加载扩展）打开本页，即可恢复。
+- **分享胶囊在个别桌面浏览器上不显示**：多为第三方扩展（广告拦截 / 内容屏蔽类，如 AdGuard）注入了按域名匹配的样式，把文章页底部这枚胶囊的左侧裁掉（手机与其他电脑均正常）。本地预览正常、发布到线上后不显示，也是同一个原因——过滤规则只按域名生效。此时打开 edge://extensions，对该站点「暂停 / 关闭」这类扩展后刷新页面；或直接开一个 InPrivate 窗口（默认不加载扩展）打开本页，即可恢复。
 
 ## 部署
 
-纯静态，托管到 GitHub Pages。日常发文两步：改 `src/posts.json` → `node tools/build.mjs` → 提交根目录产物并 `git push`。详见 [DEPLOY.md](DEPLOY.md)。全部源码 MIT 许可，欢迎查看与复用。
+静态站，托管在 GitHub Pages。日常流程：改 src/posts.json → node tools/build.mjs → 提交 src 和构建出的根目录产物 → git push。全部源码 MIT 许可，欢迎查看与复用。
 
 ---
 

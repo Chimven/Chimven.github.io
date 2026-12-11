@@ -218,20 +218,26 @@ body::before, body::after { content: none; }
   overflow: hidden;
   isolation: isolate;
 }
-/* 扫光走 transform（合成层）：left 是布局属性，每帧 layout+paint；
-     位移量 = 205% 容器宽 = 427% 自身宽（伪元素宽 48%），运动轨迹与原 left 一致 */
+/* 扫光改为「悬停点亮」一次性扫过，不再常驻 9s 无限循环：
+   .liquid 全带 backdrop-filter，常驻扫光每帧都要合成伪元素；滚动虽仍跑满 240Hz
+   （中位 4.2ms），但没有这份常驻合成开销更稳，鼠标移入才点亮，一次扫过反而更醒目。
+   （曾把滚动中 71ms 单帧归因于常驻扫光，复测证实那是顶栏玻璃首次停靠的图层创建，
+     与扫光无关——真正的修法见文件末尾「首次切换预热」） */
 .liquid::before {
   content: ""; position: absolute; top: -60%; left: -70%;
   width: 48%; height: 220%;
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.42), transparent);
   transform: translateX(0) rotate(25deg); pointer-events: none;
-  animation: sheen 9s ease-in-out infinite; opacity: 0;
-  will-change: transform, opacity;
+  opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .fab:hover::before,
+  a.liquid:hover::before { animation: sheen 1.05s ease-out .05s 1 both; }
 }
 @keyframes sheen {
-  0%, 62% { transform: translateX(0) rotate(25deg); opacity: 0; }
-  70% { opacity: .55; }
-  88%, 100% { transform: translateX(427%) rotate(25deg); opacity: 0; }
+  0%   { transform: translateX(0) rotate(25deg); opacity: 0; }
+  30%  { opacity: .55; }
+  100% { transform: translateX(427%) rotate(25deg); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .liquid::before { animation: none; display: none; } }
 
@@ -242,8 +248,7 @@ body.view-list .greet-ink,
 body.view-list .greeting #greetA,
 body.view-list .greeting #greetB,
 body.view-list .greeting::before { animation-play-state: paused; }
-body[data-page="home"].view-cover .fab::before,
-.sheet:not(.show) .sheet-panel::before { animation-play-state: paused; }
+/* .fab / .sheet-panel 的扫光已改成 hover 单次，无需暂停规则 */
 
 /* ============ 悬浮按钮组（脚本统一注入） ============ */
 .fab {
@@ -977,3 +982,29 @@ body.motion-off *, body.motion-off *::before, body.motion-off *::after {
   backdrop-filter: blur(8px) saturate(150%);
   -webkit-backdrop-filter: blur(8px) saturate(150%);
 }
+
+/* ============ 首次切换预热（配合 app.js warmGlassLayers） ============
+   Chrome 第一次把一块 backdrop-filter 玻璃真正合成/栅格化时要现建图层与模糊缓冲：
+   实测文章页顶栏首次停靠掉 67–75ms 单帧、紧接着 46ms（240Hz 屏 = 一次可见停顿），
+   首页封面首次进列表掉 58ms（同为列表卡片与按钮的玻璃层现建）。
+   加载后趁页面空闲，让这两处玻璃以 0.4% 不透明度真画两帧——图层与模糊缓冲就绪，
+   真实切换时不再现建。0.4% 肉眼不可见；warm 只加在 body 上、不改任何真实状态类
+   （view-cover/view-list/post-docked），两帧后即移除，用户随时开始交互都不会被回滚。 */
+body[data-page="home"].warm .page-scroll { overflow: hidden !important; }   /* 预热两帧不闪滚动条 */
+body[data-page="home"].warm main {
+  opacity: .004 !important; visibility: visible !important;
+  transform: none !important; transition: none !important;
+}
+body[data-page="home"].warm .wrap { max-width: var(--measure) !important; }
+body[data-page="home"].warm .posts {
+  max-width: none !important; margin: 0 auto !important;
+  padding-top: clamp(180px, 42vh, 420px) !important;
+}
+body[data-page="home"].warm .fab {
+  opacity: .004 !important; visibility: visible !important;
+  transform: none !important; transition: none !important;
+}
+body[data-page="post"].warm .article-bar-bg {
+  opacity: .004 !important; visibility: visible !important; transition: none !important;
+}
+

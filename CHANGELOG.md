@@ -2013,3 +2013,34 @@ M.Chinven@outlook.com
 - node JSON.stringify(posts.json, null, 2) 会把单行 about 整段重排成 60 行 diff 且重写 all-or-nothing 字段（曾丢逗号导致 JSON 解析失败）；正确做法：git show 取原文本行→定位 about 行→按同样式转义替换→保留原 CRLF。
 - about 正文字符串里的形参 querystring 在 HTML 内联 JSON 中 < > 会被转义为 \u003c/\u003e，验证字符串是否原样嵌入时要按同样式比对。
 - 本次 ops_bash 里 chrome 启动方式沿 9224 端口的自拉会话（--user-data-dir=/tmp/chr-about1）；其间 verify 脚本挂在 Node 20 的全局 WebSocket（未定义）上，改用 Temp/wsclient.mjs 的自写 ws 客户端通过。
+
+---
+
+## 2026-12-11 21:10 — 提升帧率：玻璃层预热 + 构建器乱字修复（m15859）
+
+### 需求
+用户反馈博客「一卡一卡的，帧率太低了不流畅」（原话见本文件 1692 行），要求提升滚动流畅度并验证。
+
+### 诊断（推翻旧结论）
+- 稳态滚动本来就满血：240Hz 屏 rAF 中位 4.2ms、p95 4.3ms；60 档/s 与 idle 10s 全部 0 帧 >16.7ms。此前的 A/B（禁 blur / 禁动画后「变好」）全是顺序噪声。
+- 真正的两处掉帧都是 Chrome **首次现建 backdrop-filter 图层与模糊缓冲**：文章页顶栏首次停靠 67–75ms + 紧跟 46ms；首页封面首次进列表 58.3ms（禁顶栏 blur 或禁卡片 blur 后归零）。
+- 图层有进程内缓存：同浏览器导航重载后不再现建——冷态测试必须每次新起 chrome 进程，否则测到的是 4.4ms 的假象。
+
+### 实现
+- **预热**（src/assets/style.css 文末 + src/assets/app.js 的 warmGlassLayers）：静态加载后趁空闲，让两处玻璃以 0.4% 不透明度真画两帧，图层与模糊缓冲就绪，真实切换不再现建。只加 body.warm，双 rAF 后移除；不改 view-cover / view-list / post-docked 等真实状态类，用户随时交互都安全；已切视图或 prefers-reduced-motion 直接跳过；首页延迟 1050ms 避开标题淡入，文章页 700ms；@media print 兜底。
+- 首页预热需要**布局镜像**（main 显示、.wrap 收窄、.posts 拉高到列表态几何），否则卡片按封面态位置建层，仍有 20.9ms 残留。
+- 常驻 9s 扫光改 **hover 单次**（.liquid::before 静态，hover:hover 且 pointer:fine 时 1.05s 一次）；CSS 注释纠正：71ms 不是扫光，是顶栏首次停靠的图层创建。
+- **修复构建器乱字**（tools/build.mjs 的 minifyHtml）：原实现用带两个捕获组的 split 保护 script/pre/textarea/style，idx % 3 判定错误，导致每个受保护块后都多出一段裸标签名——head 内联脚本后的 script 被浏览器移进 body，所有页面左上角出现一行「script script」小字。改为先把整块挖出、原位留占位符、压缩其余 HTML 后再换回。
+
+### 验证（每次新起 chrome 冷测，1440×900@1x）
+- 首页首次切换：58.3 → **4.2 / 4.4ms**（4 次复测，>16.7ms 帧 0）。
+- 文章页首次停靠：67–75 + 46 → **12.5 / 16.7 / 29.1 / 33.3ms 混合**（10 次）。残余总在停靠后约 0.5s，即磨砂层 opacity .5s 过渡结束、合成层合并/拆除的时刻；此时运动已结束，肉眼几乎不可察。
+- 排除实验：纯加 post-docked 不滚动 0 帧；隐藏整个 .article-bar 后滚动 720px 0 帧；禁顶栏 blur 后 4 次里仍有 1 次 25ms；will-change:opacity、will-change:opacity,backdrop-filter、永久 visibility:visible 三种尝试都各出现 1 次 25–29ms → 残余不是可预建的新层，接受。
+- 三页 0 console error / 0 exception；封面 / 列表 / 停靠三态截图正常；修复后左上角乱字消失，innerText 首行恢复为「Chimven 的博客」。
+- 产物：style.a9512c59fd58039a.css、app.032d85b7750dcaef.js、AnthropicSerif.623e46207371cf7f.woff2、NotoSerifSC.8426a5556fefef61.woff2；合计 680.2KB / 9 文件。
+
+### 踩坑
+- run_code 的模板字符串里嵌反引号会报 TypeError: String.raw(...) is not a function；脚本内一律单双引号拼串。
+- split 陷阱：正则每多一个捕获组，split 结果数组就多一列；用捕获组做分段保护时，要么非捕获组 + 奇偶下标，要么占位符替换，不能混。
+- 截图能发现代码审查漏掉的问题：一行 16px 小字在 1440 宽图里不显眼，但读一次 innerText 就现形。
+

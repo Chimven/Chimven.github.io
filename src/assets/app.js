@@ -736,7 +736,8 @@ function initHeroAnimation() {
   const overlayOpen = () => document.documentElement.classList.contains('overlay-open')
   const armed = () => !lock && !overlayOpen()
   // 滚动宿主（见 style.css .page-scroll 注释）：视口级滚动条去掉两端 ▲▼ 的唯一办法
-  const ps = () => document.querySelector('.page-scroll')
+  // 只查一次并缓存：wheel 每次 querySelector 都是白给的主线程开销
+  const ps = (() => { let el = null; return () => (el ||= document.querySelector('.page-scroll')) })()
   const scrollTop = () => (ps()?.scrollTop || 0)
 
   // 封面 → 文章简录：切视图类，滚回顶部，解锁滚动
@@ -913,28 +914,84 @@ function initArticleDock() {
   // 起手偏移已翻负，向上运动变成向下，观感成了「先下后左」。
   // 抬高到 80% 让竖 leg 有 ~46px 行程，先上后左才看得见。
   const line = () => (bar.offsetTop + bar.offsetHeight) * 0.8
-  function tick() {
-    const r1 = h1.getBoundingClientRect()            // 正文标题实时位置
-    const arm = line()
-    // 回顶兜底：scrollTop 触顶（<=16px）时无条件解锁。本地三视口复现「回顶不消失」
-    // 全部失败（末态均 post-free），但实机惯性/回弹滚动可能把末态停在 docked——
-    // 用滚动位置而非标题位置做硬兜底，回到顶部就必然消失
-    const atTop = scroller === window ? scrollY <= 16 : scroller.scrollTop <= 16
-    // 回程留 14px 回差，避免停在触发线附近反复上锁/解锁
-    const on = atTop ? false : (docked ? r1.top <= arm + 14 : r1.top <= arm)
-    if (on !== docked) glide(on)
-  }
-  let raf = 0
   // 滚动宿主迁移：页面滚动改在 .page-scroll 上（视口级滚动条去不掉两端 ▲▼），
   // window 的 scroll 事件不再触发，改监听宿主元素
   const scroller = document.querySelector('.page-scroll') || window
+  const scrollYNow = () => (scroller === window ? window.scrollY : scroller.scrollTop)
+  // 滚动帧里只做减法，不读布局：getBoundingClientRect / offsetTop 每帧读一次就是
+  // 一次强制重排，高刷屏上 100+ 次/秒的强制重排是掉帧大户。标题与触发线在文档
+  // 坐标系里是常量，只在首帧、字体就绪、resize 时重算，滚动时换算成视口坐标即可
+  let titleTop = 0, armLine = 0
+  function measureDock() {
+    titleTop = h1.getBoundingClientRect().top + scrollYNow()
+    armLine = line()
+  }
+  function tick() {
+    const y = scrollYNow()
+    const top = titleTop - y                        // 正文标题顶边此刻的视口坐标
+    // 回顶兜底：scrollTop 触顶（<=16px）时无条件解锁。本地三视口复现「回顶不消失」
+    // 全部失败（末态均 post-free），但实机惯性/回弹滚动可能把末态停在 docked——
+    // 用滚动位置而非标题位置做硬兜底，回到顶部就必然消失
+    const atTop = y <= 16
+    // 回程留 14px 回差，避免停在触发线附近反复上锁/解锁
+    const on = atTop ? false : (docked ? top <= armLine + 14 : top <= armLine)
+    if (on !== docked) glide(on)
+  }
+  let raf = 0
   scroller.addEventListener('scroll', () => {
     if (raf) return
     raf = requestAnimationFrame(() => { raf = 0; tick() })
   }, { passive: true })
-  addEventListener('resize', rafThrottle(tick))
-  if (document.fonts?.ready) document.fonts.ready.then(tick)
+  const remeasure = rafThrottle(() => { measureDock(); tick() })
+  addEventListener('resize', remeasure)
+  addEventListener('load', remeasure)
+  if (document.fonts?.ready) document.fonts.ready.then(remeasure)
+  measureDock()
   tick()
+}
+
+/* ---------- 磨砂玻璃图层预热 ---------- */
+/* Chrome 首次真正合成一块 backdrop-filter 玻璃时要现建图层与模糊缓冲：文章顶栏首次
+   停靠实测掉 67–75ms 单帧（紧跟 46ms），首页封面首次进列表 58ms——都发生在第一次
+   切换的那一帧（240Hz 屏 = 一次可见停顿）。加载后趁空闲把这两处玻璃以 0.4% 不透明度
+   画两帧（style.css 末尾「首次切换预热」），图层与模糊缓冲就绪，真实切换不再现建。
+   只加 body.warm 两帧、不碰任何状态类，用户首个操作也不会被回滚。 */
+function warmGlassLayers() {
+  const page = document.body.dataset.page
+  if (page !== 'home' && page !== 'post') return
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  setTimeout(() => {
+    const cls = document.body.classList
+    // 已在目标态（已进列表 / 已停靠）说明玻璃层早建好了，此时再 warm 反而会闪一下
+    if (page === 'home' ? !cls.contains('view-cover') : cls.contains('post-docked')) return
+    cls.add('warm')
+    requestAnimationFrame(() => requestAnimationFrame(() => cls.remove('warm')))
+  }, page === 'home' ? 1100 : 700)   // 首页等标题淡入（.8s + 延迟 .1s）走完再预热，不抢帧
+}
+
+/* ---------- 预热磨砂玻璃图层 ----------
+   Chrome 第一次真正合成一块 backdrop-filter 玻璃时要现建图层和模糊缓冲：文章页顶栏
+   首次停靠实测掉 67–75ms 单帧（紧跟 46ms）、首页封面首次进列表掉 58ms，240Hz 屏上
+   都是一次看得见的停顿。加载后趁空闲让这两处玻璃以 0.4% 不透明度画两帧（样式见
+   style.css 末尾「首次切换预热」），图层就绪后真实切换不再现建。
+   只加 body.warm、两帧后移除；用户若已切换过视图（层已现建）直接跳过，绝不动
+   view-cover / view-list / post-docked 这些真实状态类，交互随时打断都安全。 */
+function warmGlassLayers() {
+  const page = document.body.dataset.page
+  if (page !== 'home' && page !== 'post') return
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  let done = false
+  const run = () => {
+    if (done) return
+    done = true
+    const b = document.body
+    // 已进列表 / 已停靠 = 玻璃层已现建，再预热会把内容压到 0.4% 闪一下
+    if (page === 'home' ? !b.classList.contains('view-cover') : b.classList.contains('post-docked')) return
+    b.classList.add('warm')
+    requestAnimationFrame(() => requestAnimationFrame(() => b.classList.remove('warm')))
+  }
+  // 首页等标题淡入（.8s、延迟 .1s）走完再预热，不和首屏动画抢帧
+  setTimeout(run, page === 'home' ? 1050 : 700)
 }
 
 async function boot() {
@@ -958,6 +1015,8 @@ async function boot() {
 
     if (page === 'home') { initGreeting(); initHeroAnimation() }
     else if (page === 'post') initArticleDock()
+    warmGlassLayers()
+    warmGlassLayers()
   } catch (e) {
     const box = $('#posts') || $('#article') || $('#about')
     if (box) box.innerHTML = `<div class="empty">内容加载失败：${esc(e.message)}<br><br>请确认 posts.json 存在且格式正确。</div>`

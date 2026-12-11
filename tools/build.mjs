@@ -47,9 +47,14 @@ function minifyCss (css) {
 
 /* ---------------- HTML 压缩（保护 script/pre/textarea/style 内容原样） ---------------- */
 function minifyHtml (html) {
-  const parts = html.split(/(<(script|pre|textarea|style)[\s>][\s\S]*?<\/\2>)/gi)
-  const squeeze = (s) => s.replace(/\s+/g, ' ').replace(/>\s+</g, '><')
-  return parts.map((p, idx) => idx % 3 === 1 ? p : squeeze(p)).join('').trim()
+  // 不能直接用 split(带捕获组)：捕获组会作为独立片段回到数组里，join 后每个
+  // <script>/<style>/<pre>/<textarea> 块后面都会多出一段标签名文本（如 "script"），
+  // 渲染到页面上就是左上角一行乱字。这里先把整块挖出来存下标，压缩其余部分再放回。
+  const kept = []
+  const masked = html.replace(/<(script|pre|textarea|style)([\s>][\s\S]*?<\/\1>)/gi,
+    (m) => { kept.push(m); return '\u0000' + (kept.length - 1) + '\u0000' })
+  const squeezed = masked.replace(/\s+/g, ' ').replace(/>\s+</g, '><')
+  return squeezed.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[+i]).trim()
 }
 
 function jsonForHtml (obj) {

@@ -2080,3 +2080,32 @@ M.Chinven@outlook.com
 - 改 `src/posts.json`（整份是一行长 JSON，换行全靠 `\n` 转义）时插入真实换行 → `SyntaxError: Bad control character in string literal in JSON at position 1729`；修法是把该处换行写成 `\` + `n` 两个字符。教训：**在不透明的长 JSON 里编辑文本，先确认写入的是转义序列**。
 
 
+
+## 2026-12-12 00:5x — 关于页：写清「开启图形加速」、复原目录结构代码框、全文对齐实现（m16514–m16576）
+
+### 需求
+用户：还是不行 —— 那就在关于页写清楚「建议启用图形/硬件加速」；关于页的目录结构代码框消失了；再确认关于页现有内容与当前实现吻合，有差异就改。
+
+### 诊断
+- **代码框不是样式坏了，是从来没有围栏**：导出 site.about 数三反引号 = 0，目录树是裸文本行（`├── index.html …`），所以渲染器不会包 `<div class="code-block">`。渲染器本身正常：`src/assets/app.js:30` 的正则 `/```([\w+-]*)\n?([\s\S]*?)```/g`，`:33` 生成 `.code-block > .code-lang + pre > code`。
+- 与当前实现不符共 6 处：① 目录树把 tools/fonts 挂在 src/assets 下，且漏了 `avatar.jpg`（`src/assets/` 实为 app.js、avatar.jpg、style.css 三个文件；原版字体在 `tools/fonts/`，已 gitignore）；② 「CSS 减到 32KB」实为 33840 B；③ 字体数字偏旧（实为 AnthropicSerif 164732→131488 B、NotoSerifSC 1613964→318372 B）；④ 「字号三态」实为**滑块 0.8–1.5**（`src/assets/app.js:240-292`），另有正文宽度滑块 4.8–12（仅桌面）与界面动效开关；⑤ Anthropic Sans 已移除（`src/assets/style.css:16` 注释、`:60` 字体栈只有 Anthropic Serif / Times / Noto Serif SC）；⑥ 扫光已改为 hover 单次（`src/assets/style.css:221-226`）；「阅读时长」不存在（`app.js:114-117` 只做置顶+日期排序、`:552` 生成上下篇），分享是复制→navigator.share→execCommand 三路兜底（`app.js:590-620`）。
+
+### 实现
+- 重写 `site.about` 为 4021 字符、2 个代码围栏。结构：目录结构（**恢复围栏**）→ 架构 → 构建 → 性能设计 → **流畅度：请开启图形加速（新增）** → 内容与数据 → 渲染 → 视觉 → 交互 → 已知问题 → 部署。
+- 目录树：`src/` 六文件 + `assets/`（style.css、app.js、avatar.jpg）；`tools/`（build.mjs、subset_fonts.py、image_assets.py、fonts/，注明不入库）。
+- 构建段：165→131KB、1.61MB→318KB、CSS 618→34KB，并补「字体子集固定时间戳，源码没动时重复构建字节一致」。
+- 性能段换成软件光栅 DPR2 实测：关于页滚动 150 帧 0 帧 >25ms、0.52 核（改前 64 帧 / 1.07 核）；封面空闲 0.41 核；文章页 0.15 核；本地热缓存 FCP 16–28ms。
+- 新增「## 流畅度：请开启图形加速」：GPU 合成下 `backdrop-filter` 几乎零成本，软件光栅下每帧整页读回；Edge（设置 → 系统和性能 → 在可用时使用图形加速）/ Chrome（设置 → 系统 → 同项）路径、改完重启；校验 `edge://gpu` / `chrome://gpu` 的 Graphics Feature Status 里 **Compositing 应为 Hardware accelerated**；远程桌面/虚拟机/老驱动下可关「界面动效」，磨砂不降级。
+- 已知问题补两条：拖滑块时面板整块磨砂随内容重绘掉到 30fps 上下；纯软件光栅下抽屉首开约 100ms、面板约 33ms 单帧（全屏磨砂首次出图，与半径无关，重开仍重付），并注明「本机只能在关闭加速的条件下复现，给不出开启后的数字」。
+- 编辑方式：新文案先写成纯文本 `Temp/about-new.md`，再由 `Temp/applyabout.mjs` 定位 `"about": "` → 逐字符跳到未转义的收尾引号 → 用 `JSON.stringify(md)` 的内层替换；其余字节（含 CRLF）原样保留。整文件 `JSON.stringify` 回写会得出 23725→23665 字节的漂移，不可用。
+
+### 验证
+- `node tools/build.mjs` → **build ok 686.6 KB / 9 files**。
+- CDP（`Temp/verify_about.mjs`，1440×900）：`.code-block` 数量 1、首行 `src/`、`code` 的 font-family 解析为 `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace`、`pre` 背景 `rgba(244, 240, 232, 0.8)`、console error/exception 0 条。
+- 截图（`Temp/about4-1797007819669/`）：s-流畅度.png、s-已知问.png 逐段核对，标题层级、列表缩进、代码框圆角与 code 标签、树线与说明列对齐均正常。
+
+### 踩坑
+- **关于页标题是 H3**（`## ` 渲染成 h3），验证脚本查 `.prose h2` 会得到空数组，误以为标题丢了。
+- **关于页滚动容器是 `div.page-scroll`**（body 高度锁 900），`window.scrollTo` 完全无效；截图「看起来没滚动」就是这个原因，必须改 `page-scroll.scrollTop`。
+- 底部 `.links` 胶囊是 fixed 定位，长内容下会压住正文——既有设计，不改。
+

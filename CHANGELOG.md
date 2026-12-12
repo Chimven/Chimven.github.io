@@ -2109,3 +2109,31 @@ M.Chinven@outlook.com
 - **关于页滚动容器是 `div.page-scroll`**（body 高度锁 900），`window.scrollTo` 完全无效；截图「看起来没滚动」就是这个原因，必须改 `page-scroll.scrollTop`。
 - 底部 `.links` 胶囊是 fixed 定位，长内容下会压住正文——既有设计，不改。
 
+
+## 2026-12-12 13:3x — 远程控制文章对齐项目现状（m16704–m16781）
+
+### 需求
+用户：「远程控制dsh那一篇文章是不是也该修改了，可以看看md文件 @C:\Users\Chimven\Desktop\基础模型\远程连接dsh/」——把 `dsh-remote-control` 这篇与项目当前 README/INSTALL 对齐后更新。
+
+### 诊断（旧文与实现对照）
+- **一处硬错误**：旧文写「配对信息写到 `~/.dsh/remote-bridge/`（pair.json 等）」，实际是 `device.json`（设备标识 + ECDH 密钥，bridge/lib/store.js:10）与 `state.json`（活动工作区、已配对客户端，:51），没有 pair.json。
+- 缺整块内容：tgz 自包含安装（换电脑不带源码/Pages 也能装）、`install.mjs` 做的四件事、`scripts/update-plugin.mjs`、启动后两段验证 curl（`/api/health`、`/api/tunnel/status`）与三色灯含义、手机页内嵌摄像头扫码（jsQR 按需加载）、`maxPromptBytes` / `maxHistoryMessages` 两个配置项、Windows 系统 OpenSSH 9.5p2「连上但不打印 lhr.life 地址」的坑、localhost.run 限流后 3 分钟 × 5 次退避。
+- 旧文的相关链接指向泛泛的 dsh 仓库与官网，没有 INSTALL.md / docs/SECURITY.md。
+
+### 实现
+- 重写该篇正文（内容串 4469 → 7004 转义字符，渲染后文本 4343 → 5683 字符），九节：这是什么 / 环境要求 / 安装插件（A tgz、B 源码）/ 首次启动与验证 / 配对与使用 / 常用配置 / 安全 / 常见问题（七条）/ 相关链接。
+- 修正 device.json + state.json；补安装方式 A 的三步命令（含 Windows `process.env.USERPROFILE` 补 bundles 的一行 node）、方式 B 的真实仓库地址、`--pages` 与 `update-plugin.mjs`、junction 说明。
+- 安全段按 docs/SECURITY.md 重写：ECDH P-256 + HKDF + AES-256-GCM、公钥校验、配对码 6 位/5 分钟/一次性、11 个白名单方法、网关仅 127.0.0.1、工作区路径只回末级目录名。
+- excerpt 同步改为「同一 WiFi HTTPS 直连 / P2P / 公网兜底三条通路自动切换」。
+- 做法沿用外科替换：`Temp/remote-post.md` 写纯文本 → 定位 `"slug": "dsh-remote-control"` 后的 `"content": "` → 逐字符跳到未转义收尾引号 → 用 `JSON.stringify(md)` 内层替换，excerpt 同法；其余字节（含 CRLF、2 空格缩进）不动。
+
+### 验证
+- `node tools/build.mjs` → **build ok 701.0 KB / 9 files**（app.js/CSS/字体 hash 未变，仅 HTML 因内联数据变化）。
+- CDP（`Temp/verify_post.mjs`，1440×900）：0 console error / 0 exception；页面 9 个 h3 章节标题齐全；`.code-block` 5 个（路径图 + tgz + 源码 + 两段 curl）；36 个 li；13 个链接全部为真实地址；DOM 文本里 `pair.json` 已消失。
+- 二次核对后改掉三处会误导的表述（`usage` 事件被接收但页面不渲染 token 用量；思考内容不可折叠；会话列表是平铺「最近」而非按工作区分组）——依据 `远程连接dsh/app/index.html:689/696/848`。
+- 移动端 390×844 复测：`documentElement.scrollWidth == clientWidth == 390`，代码块自身横向滚动（preW 733 / preC 346），页面无横向溢出；截图核对列表、代码块、配置、FAQ 排版正常。
+
+### 踩坑
+- **渲染器的 `##` 是 h3**，验证脚本查 `.prose h2` 为空是正常的（与关于页同一条教训）。
+- 首次验证脚本因查 `.article-body`（实际类名是 `.prose`）而抛 `Uncaught`——先 dump `body.className` 再写选择器更省事。
+- 文章页滚动容器是 `div.page-scroll`，`window.scrollTo` 无效；不改滚动容器截图会全是首屏。

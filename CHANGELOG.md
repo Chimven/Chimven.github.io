@@ -2137,3 +2137,26 @@ M.Chinven@outlook.com
 - **渲染器的 `##` 是 h3**，验证脚本查 `.prose h2` 为空是正常的（与关于页同一条教训）。
 - 首次验证脚本因查 `.article-body`（实际类名是 `.prose`）而抛 `Uncaught`——先 dump `body.className` 再写选择器更省事。
 - 文章页滚动容器是 `div.page-scroll`，`window.scrollTo` 无效；不改滚动容器截图会全是首屏。
+
+
+## 2026-12-12 17:1x — 设置面板：滚轮在卡片任意处都能触发展开（m17037–m17038）
+
+### 需求
+用户：短卡片只有鼠标在抬头处下滚才会变成长卡片，要求鼠标在卡片任意位置滚轮都能触发。
+
+### 诊断
+- 滚轮监听本来就绑在 `.sheet` 整个面板上（`src/assets/app.js:423`），问题出在「内容区优先」的判断：`canScrollDown = scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 1`。
+- 短卡片的 `.sheet-scroll` 是 `overflow-y: hidden`，但内容（四行设置）比可视高度高，`scrollHeight > clientHeight` 恒成立 → 滚轮落在内容区时被当成「内容还能往下滚」而直接 `return`，什么都不发生；只有抬头 `.sheet-bar` 不在 scroll 容器内，才能走到 `expand()`。
+
+### 实现
+- `src/assets/app.js`：滚轮处理里先取 `expanded`，再令 `inScroll = expanded && scroll.contains(e.target)`——只有长卡片的内容区才参与可滚判断，短卡片上任何位置下滚都直接展开、上滚直接关闭。
+- 长卡片内行为不变：内容未到边界时仍优先滚内容，到顶后再收为短卡片。
+
+### 验证
+- `node tools/build.mjs` → build ok 701.3 KB / 9 files（app.js hash 变 b2cb2725 → 33b4a4e7）。
+- CDP（Temp/sheet-wheel.mjs，1440×900）：短卡片上鼠标移到 y=798（内容区，非抬头）→ `mouseWheel deltaY=120` → class 变 `sheet show expanded`；抬头处下滚同样展开；长卡片内连续下滚只滚内容、连续上滚先收短卡片再关闭，符合原设计。
+- 截图 Temp/sheet-shot-1797066870839/expanded.png：长卡片 80vh 正常展开，四行设置与开关完整显示。
+
+### 踩坑
+- 新版 Chrome 的 `PUT /json/new` 只接受 PUT，GET 返回纯文本「Using unsafe HTTP verb GET」，直接 JSON.parse 会抛 Unexpected token 'U'。
+- Node 20 没有全局 `WebSocket`，复用 Temp/wsclient.mjs 的手写 CDP 连接（`wsConnect(url)` 返回 `{send, subEvent}`）。

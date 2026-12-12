@@ -422,10 +422,12 @@ function initSettings() {
   let wheelLock = 0
   sheet.addEventListener('wheel', (e) => {
     const now = Date.now()
-    const inScroll = scroll.contains(e.target)
+    const expanded = sheet.classList.contains('expanded')
+    // 只有长卡片的内容区可滚动（短卡片是 overflow:hidden）。若短卡片也按 scrollHeight 判断，
+    // 内容比可视区高时会被误判成「还能往下滚」，滚轮在卡片上就什么都不做，只有抬头处能展开。
+    const inScroll = expanded && scroll.contains(e.target)
     const canScrollDown = inScroll && scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 1
     const canScrollUp = inScroll && scroll.scrollTop > 1
-    const expanded = sheet.classList.contains('expanded')
 
     if (e.deltaY > 0) {
       // 下滚：内容还能向下滚就交给内容，到底后展开长卡片

@@ -1739,6 +1739,7 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 本机 headless 永远 60fps（含 CPU 限流 8x、longtask=0），测不出实机卡顿；「120帧」只能靠设计守恒 + 像素级 A/B 兜底，不能拿帧率说事。
 
 ## 当前状态
+- 13:52 — 竖排诗去装饰（m18047）：按「这个排版很好，只保留文字就好」删雪花/饰线/「诗」印/卡片底与圆角，只留竖排六列 + 落款；字体子集随源文改动重算。详见文末条目。
 - 13:40 — 诗词文章排版重做 + 上传日期（m18010）：`first-snow` date → 2026-12-20（今天），落款 2026年12月19日 杭州 移到诗后保留；六行诗改 `:::verse` 诗笺 → 竖排六列（自右向左）+ 雪花饰线 + 冷调晕染圆角卡 + 「诗」印 + 逐列淡入。CDP 5 组（1440/390/320 × 亮暗）无溢出、0 报错。详见文末条目。
 - 13:3x — 集合抽屉「时间」分组乱序修复（m17871）：fillDrawer 的 groups() 之前直接用「置顶优先」排序过的 posts，置顶的《写在开篇》(11-25) 被插到 12-19 与 12-04 之间；byDate 改用按 date 倒序重新排的副本分组，标签分组不动。详见文末条目。
 - 13:2x — 第四篇文章上线（m17698）：按 C:\Users\Chimven\Desktop\文章四.md 新增《纪念冬日的第一场雪》（slug first-snow，2026-12-19，tag 诗词），内容为源文去 H1 后的日期地点引用 + 六行诗；只见 src/posts.json、app.js 注释与构建产物，详见文末条目。
@@ -2201,6 +2202,23 @@ M.Chinven@outlook.com
 - headless Chrome dump-dom：`#drawerByDate` 组头 = 2026 年 12 月 19 日 → 2026 年 12 月 4 日 → 2026 年 11 月 25 日；11-25 组内为《写在开篇》《远程控制你的 DeepSeek Harness》。
 - 首页列表不变（置顶仍在前）：写在开篇 → 纪念冬日的第一场雪 → 将DeepSeek网页版代入DeepSeek Harness → 远程控制你的 DeepSeek Harness。
 - 标签组顺序不变（伊始 / 诗词 / 有关DSH）。
+
+## 2026-12-20 13:52 — 竖排诗去装饰：只留文字（m18047–m18048）
+
+### 需求
+用户（m18047）：「这个排版很好，只保留文字就好」。
+
+### 实现
+- `src/assets/app.js`：`:::verse` 的 `.verse` 内只剩 `.verse-lines`（六行 `<p>`）+ `.verse-sign` 落款；删掉 `.verse-orn`（雪花 SVG + 两侧渐隐线）和 `.verse-seal`（「诗」印），注释改「只留文字」。
+- `src/assets/style.css`：删 `.verse-orn*`、`.verse-seal` 规则与 `--verse-tint` / `--verse-paper` / `--verse-edge` 变量（亮暗三处）；`.verse` 不再有 padding、border、圆角、晕染、内高光，只留 `margin: clamp(28px,5vw,44px) 0 clamp(20px,4vw,32px)`；≤420px 的横向 padding 也删。
+- 保留：竖向六列（`writing-mode: vertical-rl`，自右向左、顶端对齐、整体居中）、字号/行高/字距、居中落款、逐列淡入（reduced-motion 关）。
+- `node tools/build.mjs` → build ok 710.7 KB / 9 files；app 707883724→bb22095f4，style eaeaca79→9a8c5021，字体 NotoSerifSC b1dd0e89→4ca4cc63（源文删除的汉字不再进子集，329596→329416 B）。
+
+### 验证（CDP，同 blog_cdp_verify.py）
+- 1440×1100 亮/暗、390×844 亮/暗、320×700 亮：`scrollWidth===innerWidth`，无横向溢出，0 exception / 0 console error；`.verse-orn` 与 `.verse-seal` 均 null；`.verse` = 384..1056 / 手机 30..360 / 320 时 20..300，无溢出。
+- 文字落位不变：桌面六列 526..914（中心 720），390 时 67..323；`.verse-sign` 仍「2026年12月19日  杭州」，`.article-meta` 仍「2026 年 12 月 20 日」。
+- 截图：Temp/blog-poem-textonly-desktop.png、blog-poem-final-*.png（覆盖后为纯文字版）。
+
 
 ## 2026-12-20 13:40 — 诗词排版：竖排诗笺 + 上传日期改为今天（m18010）
 

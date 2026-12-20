@@ -53,8 +53,8 @@ function mdToHtml(src) {
       if (l[0] === '>') sign.push(l.replace(/^>\s?/, ''))
       else lines.push(l)
     }
-    // 顶部装饰：两侧细线夹一片雪花；右下角「诗」字小印（纯装饰）
-    blocks.push(`<div class="verse"><div class="verse-orn" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h20M12 2v20M20 16l-4-4 4-4M4 8l4 4-4 4M16 4l-4 4-4-4M8 20l4-4 4 4"/></svg></div><div class="verse-lines">${lines.map((l) => `<p>${inline(l)}</p>`).join('')}</div>${sign.length ? `<footer class="verse-sign">${sign.map(inline).join('<br>')}</footer>` : ''}<span class="verse-seal" aria-hidden="true">诗</span></div>`)
+    // 只留文字：竖排诗行 + 落款，不加任何装饰元素
+    blocks.push(`<div class="verse"><div class="verse-lines">${lines.map((l) => `<p>${inline(l)}</p>`).join('')}</div>${sign.length ? `<footer class="verse-sign">${sign.map(inline).join('<br>')}</footer>` : ''}</div>`)
     return `\u0000BLOCK${i}\u0000`
   })
   const lines = text.split('\n')

@@ -66,10 +66,6 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --measure: 720px;
-  /* 诗笺（:::verse）：顶部冷调晕染、纸面、内高光 */
-  --verse-tint: rgba(140, 165, 190, .16);
-  --verse-paper: rgba(255, 255, 255, .42);
-  --verse-edge: rgba(255, 255, 255, .7);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -96,9 +92,6 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
     --bar-glass: linear-gradient(180deg, rgba(28,26,24,.90), rgba(28,26,24,.78));
     --bar-filter: blur(14px) saturate(160%) brightness(1.10);
     --bar-brd: rgba(255, 255, 255, .07);
-    --verse-tint: rgba(150, 180, 210, .09);
-    --verse-paper: rgba(255, 255, 255, .022);
-    --verse-edge: rgba(255, 255, 255, .06);
   }
 }
 :root[data-theme="dark"] {
@@ -124,9 +117,6 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
   --bar-glass: linear-gradient(180deg, rgba(28,26,24,.90), rgba(28,26,24,.78));
     --bar-filter: blur(14px) saturate(160%) brightness(1.10);
   --bar-brd: rgba(255, 255, 255, .07);
-  --verse-tint: rgba(150, 180, 210, .09);
-  --verse-paper: rgba(255, 255, 255, .022);
-  --verse-edge: rgba(255, 255, 255, .06);
 }
 
 * {
@@ -550,27 +540,10 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 .prose blockquote p:last-child { margin-bottom: 0; }
 .prose hr { border: none; height: 1px; background: var(--line); margin: 2.6em 0; }
 
-/* ---------- 诗笺：:::verse 竖排小笺（诗、词类文章） ----------
+/* ---------- 竖排诗：:::verse（只排文字） ----------
    六行各成一列（writing-mode: vertical-rl，自右向左），行长参差留给下缘
-   一条诗形；顶部一片雪花、冷调晕染纸面、居中落款。 */
-.verse {
-  position: relative; margin: 1.6em 0 1.9em;
-  padding: clamp(32px, 5.5vw, 50px) 20px clamp(24px, 4.5vw, 36px);
-  border: 1px solid var(--line-soft); border-radius: 24px;
-  background:
-    radial-gradient(90% 72% at 50% 0%, var(--verse-tint), transparent 70%),
-    var(--verse-paper);
-  box-shadow: inset 0 1px 0 var(--verse-edge);
-  overflow: hidden;
-}
-.verse-orn { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 auto 26px; color: var(--text-mute); }
-.verse-orn::before, .verse-orn::after { content: ""; width: 36px; height: 1px; background: linear-gradient(90deg, transparent, var(--line)); }
-.verse-orn::after { transform: scaleX(-1); }
-.verse-orn svg { width: 22px; height: 22px; opacity: .72; }
-.verse-seal { position: absolute; right: clamp(16px, 3vw, 28px); bottom: clamp(16px, 3vw, 26px);
-  width: 32px; height: 32px; display: grid; place-items: center;
-  font-size: 17px; line-height: 1; color: #fff; background: var(--accent); border-radius: 7px;
-  transform: rotate(5deg); opacity: .82; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+   一条诗形；只留文字与留白，不加卡片、饰件。 */
+.verse { margin: clamp(28px, 5vw, 44px) 0 clamp(20px, 4vw, 32px); }
 .verse-lines {
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: 100%;
   gap: clamp(10px, 2.4vw, 22px);
@@ -594,7 +567,6 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   color: var(--text-mute); white-space: pre-wrap;
 }
 @media (max-width: 420px) {
-  .verse { padding-left: 12px; padding-right: 12px; }
   .verse-lines { gap: 8px; }
   .verse-lines p { letter-spacing: .18em; }
 }

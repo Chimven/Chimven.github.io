@@ -1739,6 +1739,7 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 本机 headless 永远 60fps（含 CPU 限流 8x、longtask=0），测不出实机卡顿；「120帧」只能靠设计守恒 + 像素级 A/B 兜底，不能拿帧率说事。
 
 ## 当前状态
+- 13:3x — 集合抽屉「时间」分组乱序修复（m17871）：fillDrawer 的 groups() 之前直接用「置顶优先」排序过的 posts，置顶的《写在开篇》(11-25) 被插到 12-19 与 12-04 之间；byDate 改用按 date 倒序重新排的副本分组，标签分组不动。详见文末条目。
 - 13:2x — 第四篇文章上线（m17698）：按 C:\Users\Chimven\Desktop\文章四.md 新增《纪念冬日的第一场雪》（slug first-snow，2026-12-19，tag 诗词），内容为源文去 H1 后的日期地点引用 + 六行诗；只见 src/posts.json、app.js 注释与构建产物，详见文末条目。
 - 12:4x — 反代文章补 Release 下载链接（m11051）：v0.3.0 Release 已由用户在网页发布（published_at 2026-12-04T18:34:35Z，附件 deepseek-web-bridge-0.3.0.zip 118,705 B，prerelease=false、draft=false）。posts.json 反代文「相关链接」追加「下载 v0.3.0 zip（118 KB）— Release 发布产物，零依赖解压即用（Node ≥ 18，无需 npm install）」指向固定下载 URL https://github.com/Chimven/deepseek-web-bridge/releases/download/v0.3.0/deepseek-web-bridge-0.3.0.zip。Desktop 提交博客.bat 同步完善到 v3：新增 4 号守卫（八件核心文件存在性）与 5 号守卫（posts.json 结构 + slug 唯一性，python 一行断言），推送后追加远端 HEAD 对齐核对与线上站点/posts.json 存活检查；沿用「文件保持纯 ASCII、中文只出现在路径字面量」规则。
 - 02:1x — 反代文章补 GitHub 链接（m10969）：反代 DeepSeek 那篇的「相关链接」此前只有 DeepSeek/GitHub CLI/CDP 三条外链，没有本项目仓库入口，读者无处下载源码。posts.json 反代文（slug deepseek-web-bridge）两处补：[打包与上传到 GitHub] 节首加「本项目已公开：github.com/Chimven/deepseek-web-bridge（tag v0.3.0 已同步，License MIT）」引述句 + 相关链接节追加「项目源码 deepseek-web-bridge — 桥与 DSH 插件全部源码，MIT」。仓库页与 tag v0.3.0 页面 curl 实测 200。Release 网页上传（拖 zip）仍待用户操作，上传后补下载固定链接。
@@ -2181,3 +2182,21 @@ M.Chinven@outlook.com
 ### 踩坑
 - 修改 posts.json 要保留原文件的 CRLF 与 2 空格缩进：用字符串定位 `"posts": [\r\n` 处插入 `JSON.stringify(obj, null, 2)` 的 4 空格缩进块，再 JSON.parse 断言 posts.length===4。
 - headless Chrome 直接 `--screenshot` 会截到首页 booting 淡入的中间帧（整页近白）；加 `--force-prefers-reduced-motion` 即得最终态。
+
+
+## 2026-12-20 13:3x — 集合抽屉「时间」分组回到日期倒序（m17870–m17871）
+
+### 需求
+用户截图：抽屉「时间」里依次是 11月25日 / 12月19日 / 12月4日，「这里乱序了」。
+
+### 诊断
+`fillDrawer()` 的 `groups()` 直接沿用 `loadData()` 排好的 `cache.posts`——那是「置顶优先 + 日期倒序」，置顶的《写在开篇》(11-25) 排在最前，按日期分组时就插到了 12-19 与 12-04 之间。与文章数据无关，是分组数据源没排除置顶。
+
+### 实现
+- `src/assets/app.js` `fillDrawer`：`groups(keyFn, list = posts)` 支持传入列表；`byDate` 改用 `[...posts].sort((a, b) => String(b.date).localeCompare(String(a.date)))` 生成的日期倒序副本分组（不看 pinned）；标签分组仍走 posts 原顺序。
+- `node tools/build.mjs` → build ok 707.5 KB / 9 files，仅 app hash 变（3f48924c → ed357c71）。
+
+### 验证
+- headless Chrome dump-dom：`#drawerByDate` 组头 = 2026 年 12 月 19 日 → 2026 年 12 月 4 日 → 2026 年 11 月 25 日；11-25 组内为《写在开篇》《远程控制你的 DeepSeek Harness》。
+- 首页列表不变（置顶仍在前）：写在开篇 → 纪念冬日的第一场雪 → 将DeepSeek网页版代入DeepSeek Harness → 远程控制你的 DeepSeek Harness。
+- 标签组顺序不变（伊始 / 诗词 / 有关DSH）。

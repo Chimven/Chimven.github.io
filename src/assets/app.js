@@ -308,9 +308,9 @@ function fillDrawer(data) {
       </div></div>
     </div>` : ''
   const posts = data.posts || []
-  const groups = (keyFn) => {
+  const groups = (keyFn, list = posts) => {
     const m = new Map()
-    posts.forEach((p) => {
+    list.forEach((p) => {
       const k = keyFn(p)
       if (!m.has(k)) m.set(k, [])
       m.get(k).push(p)
@@ -325,7 +325,9 @@ function fillDrawer(data) {
       </div></div>
     </div>`).join('') : '<div class="drawer-empty">暂时没有内容</div>'
 
-  const byDate = render(groups((p) => fmtDate(p.date)))
+  // 「时间」分组按日期倒序排（置顶只影响首页列表，不参与这里，否则置顶的 11-25 会插到 12-19 与 12-04 之间）
+  const byDateOrder = [...posts].sort((a, b) => String(b.date).localeCompare(String(a.date)))
+  const byDate = render(groups((p) => fmtDate(p.date), byDateOrder))
   const byTag = render(groups((p) => p.tag || (p.tags || [])[0] || '未分类'))
   const boxDate = $('#drawerByDate'), boxTag = $('#drawerByTag')
   if (boxDate) boxDate.innerHTML = byDate

@@ -354,11 +354,11 @@ function fillDrawer(data) {
   })
   const byDate = byYear.size ? [...byYear.entries()].map(([y, months]) => `
     <div class="grp grp-year">
-      <button class="grp-head" type="button" aria-expanded="false">${esc(y)} 年</button>
+      <button class="grp-head" type="button" aria-expanded="false"><span class="grp-date">${esc(y)} 年</span></button>
       <div class="grp-body"><div class="grp-inner">
         ${[...months.entries()].map(([m, items]) => `
         <div class="grp grp-month">
-          <button class="grp-head" type="button" aria-expanded="false">${esc(m)}</button>
+          <button class="grp-head" type="button" aria-expanded="false"><span class="grp-date">${esc(m)}</span></button>
           <div class="grp-body"><div class="grp-inner">
             ${items.map((p) => `<a href="post.html?slug=${encodeURIComponent(p.slug)}">${esc(p.title)}</a>`).join('')}
           </div></div>

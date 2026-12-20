@@ -1739,6 +1739,7 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 本机 headless 永远 60fps（含 CPU 限流 8x、longtask=0），测不出实机卡顿；「120帧」只能靠设计守恒 + 像素级 A/B 兜底，不能拿帧率说事。
 
 ## 当前状态
+- 19:59 — 时间目录「年/月」单位字对齐（m18222–m18224）：用户澄清不是整行右对齐，是「月」与「年」同列。撤回 cf5d88a 的 flex-end；新增 .grp-date 3.5em 固定槽（右对齐）+ 月头改 16px 并去掉左 padding → 年/月字符矩形完全重合（64→80, cx72），标签仍在左侧、箭头仍在最右。详见文末条目。
 - 14:28 — 时间目录年/月标签右对齐（m18191–m18192）：按截图「右侧对其」把 .grp-year/.grp-month 的按钮改为 justify-content:flex-end（标签靠右，+ 紧邻右侧）；年/月箭头同为 18px，右缘精确对齐（CDP 实测 rightDelta 0）。详见文末条目。
 - 14:22 — 集合抽屉「时间」目录改为两级：年 → 月 → 文章（m18125）：去掉按日分组；byDate now 年 Map→月 Map；手风琴选择器改直接子代（不然展开年会顺带展开所有月）；新增月级缩进/字号；CDP 1440 与 390 亮暗验证通过。详见文末条目。
 - 13:52 — 竖排诗去装饰（m18047）：按「这个排版很好，只保留文字就好」删雪花/饰线/「诗」印/卡片底与圆角，只留竖排六列 + 落款；字体子集随源文改动重算。详见文末条目。
@@ -2272,3 +2273,20 @@ M.Chinven@outlook.com
 - CDP（Temp/blog_drawer_align_check.py，Range 文本矩形）：年文本 l 279.2 → r 334.5；月文本 l 303.8 → r 334.5，rightDelta 0；两箭头 ::after 宽都 11.5312px。
 - 折叠交互仍通过 Temp/blog_drawer_ym_test.py：点年只展开月（month body 0），点「12 月」展开 2 篇；1440 与 390 亮暗 0 exception / 0 console error。
 - 截图：Temp/blog-drawer-ym-desktop.png / -mobile.png / -mobile-dark.png 已更新为右对齐版。
+
+## 2026-12-20 19:59 — 时间目录：「月」与「年」单位字对齐（m18222–m18224）
+
+### 需求
+用户澄清：「不是这个右对齐，是12月的月和2026年的年对齐」——要「月」字和「年」字在同一竖列，不是整行文字右对齐。
+
+### 实现
+- 撤回 cf5d88a 的 `.grp-year > .grp-head, .grp-month > .grp-head { justify-content: flex-end; gap: 10px; text-align: right; }`：不再把整行文字推到右边，恢复 `.grp-head` 的 `justify-content: space-between`（+ / × 仍在最右）。
+- `src/assets/app.js`：年、月标题文字各包 `<span class="grp-date">…</span>`（年 `${esc(y)} 年`、月 `${esc(m)}`）。
+- `src/assets/style.css`：`.grp-date { display:inline-block; width: 3.5em; text-align: right; white-space: nowrap; }`；`.grp-month > .grp-head` 去掉 14px 左内边距（`padding: 10px 0`）并把 font-size 14px→16px（与年同字号，字宽一致才能像素级重合）。
+
+### 验证（CDP，Temp/blog_drawer_align_check2.py）
+- 年字符 Range：l=64, r=80, cx=72, w=16；月字符：l=64, r=80, cx=72, w=16 → deltaCx 0，完全同列。
+- 年整行文字 24.7→80（仍靠左）；月整行 45→80；两个按钮右缘 356，::after 宽均 11.53 且在最右；没有被推到右边。
+- Temp/blog_drawer_ym_test.py：1440 与 390 亮暗折叠/aria 复测通过，0 exception / 0 console error。
+- 截图已更新：blog-drawer-ym-desktop.png / -mobile.png / -mobile-dark.png；特写 Temp/blog-drawer-ym-crop2.png。
+- Build ok 712.1 KB / 9 files：style.26857a506f39e519.css、app.da54fd7fbb489af2.js。

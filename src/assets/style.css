@@ -768,13 +768,13 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   appearance: none; -webkit-appearance: none;
 }
 .grp-head::after { content: "+"; color: var(--text-mute); font-size: 18px; font-weight: 400; transition: transform .3s; }
-.grp.open .grp-head::after { transform: rotate(45deg); }   /* + 转成 × */
+.grp.open > .grp-head::after { transform: rotate(45deg); }   /* + 转成 × */
 /* grid 行高 0fr→1fr 实现高度平滑展开 */
 .grp-body {
   display: grid; grid-template-rows: 0fr;
   transition: grid-template-rows .38s cubic-bezier(.32,.72,0,1);
 }
-.grp.open .grp-body { grid-template-rows: 1fr; }
+.grp.open > .grp-body { grid-template-rows: 1fr; }
 .grp-inner { overflow: hidden; }
 /* 展开后的文章链接：缩进 + 继承站点文字色（去掉浏览器默认蓝/下划线） */
 .grp-inner a {
@@ -783,6 +783,15 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   transition: color .18s;
 }
 .grp-inner a:hover { color: var(--text); }
+
+/* 时间目录：年 → 月 两级折叠 */
+.grp-month { border-bottom: 0; }
+.grp-month + .grp-month { border-top: 1px solid var(--line-soft); }
+.grp-month > .grp-head { padding: 10px 0 10px 14px; font-size: 14px; color: var(--text-soft); }
+.grp-month.open > .grp-head { color: var(--text); }
+.grp-month > .grp-head::after { font-size: 16px; }
+.grp-month .grp-inner a { padding-left: 30px; }
+
 .drawer-empty { font-size: 13px; color: var(--text-mute); padding: 8px 0; }
 
 /* ============ 设置面板：短卡片 → 长卡片 detent ============ */

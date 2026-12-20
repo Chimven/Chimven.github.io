@@ -339,9 +339,32 @@ function fillDrawer(data) {
       </div></div>
     </div>`).join('') : '<div class="drawer-empty">暂时没有内容</div>'
 
-  // 「时间」分组按日期倒序排（置顶只影响首页列表，不参与这里，否则置顶的 11-25 会插到 12-19 与 12-04 之间）
+  // 「时间」目录：按日期倒序两级展开（年 → 月 → 文章）。置顶只影响首页列表，不参与这里。
   const byDateOrder = [...posts].sort((a, b) => String(b.date).localeCompare(String(a.date)))
-  const byDate = render(groups((p) => fmtDate(p.date), byDateOrder))
+  const byYear = new Map()
+  byDateOrder.forEach((p) => {
+    const iso = String(p.date || '')
+    const y = iso.slice(0, 4) || '未知'
+    const mo = Number(iso.slice(5, 7))
+    const m = mo ? `${mo} 月` : '未知'
+    if (!byYear.has(y)) byYear.set(y, new Map())
+    const months = byYear.get(y)
+    if (!months.has(m)) months.set(m, [])
+    months.get(m).push(p)
+  })
+  const byDate = byYear.size ? [...byYear.entries()].map(([y, months]) => `
+    <div class="grp grp-year">
+      <button class="grp-head" type="button" aria-expanded="false">${esc(y)} 年</button>
+      <div class="grp-body"><div class="grp-inner">
+        ${[...months.entries()].map(([m, items]) => `
+        <div class="grp grp-month">
+          <button class="grp-head" type="button" aria-expanded="false">${esc(m)}</button>
+          <div class="grp-body"><div class="grp-inner">
+            ${items.map((p) => `<a href="post.html?slug=${encodeURIComponent(p.slug)}">${esc(p.title)}</a>`).join('')}
+          </div></div>
+        </div>`).join('')}
+      </div></div>
+    </div>`).join('') : '<div class="drawer-empty">暂时没有内容</div>'
   const byTag = render(groups((p) => p.tag || (p.tags || [])[0] || '未分类'))
   const boxDate = $('#drawerByDate'), boxTag = $('#drawerByTag')
   if (boxDate) boxDate.innerHTML = byDate

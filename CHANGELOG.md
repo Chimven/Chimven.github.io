@@ -1739,6 +1739,7 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 本机 headless 永远 60fps（含 CPU 限流 8x、longtask=0），测不出实机卡顿；「120帧」只能靠设计守恒 + 像素级 A/B 兜底，不能拿帧率说事。
 
 ## 当前状态
+- 13:2x — 第四篇文章上线（m17698）：按 C:\Users\Chimven\Desktop\文章四.md 新增《纪念冬日的第一场雪》（slug first-snow，2026-12-19，tag 诗词），内容为源文去 H1 后的日期地点引用 + 六行诗；只见 src/posts.json、app.js 注释与构建产物，详见文末条目。
 - 12:4x — 反代文章补 Release 下载链接（m11051）：v0.3.0 Release 已由用户在网页发布（published_at 2026-12-04T18:34:35Z，附件 deepseek-web-bridge-0.3.0.zip 118,705 B，prerelease=false、draft=false）。posts.json 反代文「相关链接」追加「下载 v0.3.0 zip（118 KB）— Release 发布产物，零依赖解压即用（Node ≥ 18，无需 npm install）」指向固定下载 URL https://github.com/Chimven/deepseek-web-bridge/releases/download/v0.3.0/deepseek-web-bridge-0.3.0.zip。Desktop 提交博客.bat 同步完善到 v3：新增 4 号守卫（八件核心文件存在性）与 5 号守卫（posts.json 结构 + slug 唯一性，python 一行断言），推送后追加远端 HEAD 对齐核对与线上站点/posts.json 存活检查；沿用「文件保持纯 ASCII、中文只出现在路径字面量」规则。
 - 02:1x — 反代文章补 GitHub 链接（m10969）：反代 DeepSeek 那篇的「相关链接」此前只有 DeepSeek/GitHub CLI/CDP 三条外链，没有本项目仓库入口，读者无处下载源码。posts.json 反代文（slug deepseek-web-bridge）两处补：[打包与上传到 GitHub] 节首加「本项目已公开：github.com/Chimven/deepseek-web-bridge（tag v0.3.0 已同步，License MIT）」引述句 + 相关链接节追加「项目源码 deepseek-web-bridge — 桥与 DSH 插件全部源码，MIT」。仓库页与 tag v0.3.0 页面 curl 实测 200。Release 网页上传（拖 zip）仍待用户操作，上传后补下载固定链接。
 - 01:5x — 历史提交信息改名（m10914）：「把所有的推送里的标签拾光集博客更新改为博客更新，所有的，包括这三个仓库」。三仓库核查：deepseek-web-bridge（8 条历史全英文 conventional commits）与 chimven-dsh-remote（4 条「更新 2026.12.03」式）均无该前缀，只需确认 bat 模板（提交反代ds.bat:74 "bridge update %%S"、提交博客.bat:68 "blog update %%S" 已由用户提前改好）；本仓库（Chimven.github.io）5 条历史提交改写：拾光集博客更新→博客更新 ×3（7dcd2ca/8ad5045/8317357）、拾光集博客→博客 ×2（0635bf6/89a0a1c）。实现：python commit-tree 逐条链式重建（author/committer/date 逐一保持）+ git reset --hard，21 条全链 SHA 变更、工作树与 origin/main 逐字节一致（git diff origin/main HEAD 输出为空）；git filter-branch 在 MSYS 下因子进程 GIT_DIR=/c/... 无法解析（fatal: not a git repository）弃用。原历史备份 C:/Users/Chimven/Desktop/_git-backup-blog-2026-12-05（核实无误后可自删）。随后 git push --force-with-lease origin main。
@@ -1763,7 +1764,7 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 | 位置 | `C:/Users/Chimven/Desktop/基础模型/blog/` |
 | 文件 | index/post/about/404 四页 + assets（app.js、style.css——字体 base64 全内嵌）+ posts.json + avatar.jpg + 本日志 |
 | 体积 | 约 700KB（style.css 634KB，含两个 base64 子集字体） |
-| 文章 | 3 篇 |
+| 文章 | 4 篇 |
 | 构建步骤 | 无 |
 | 外部依赖 | 无 |
 | 许可 | MIT |
@@ -2160,3 +2161,23 @@ M.Chinven@outlook.com
 ### 踩坑
 - 新版 Chrome 的 `PUT /json/new` 只接受 PUT，GET 返回纯文本「Using unsafe HTTP verb GET」，直接 JSON.parse 会抛 Unexpected token 'U'。
 - Node 20 没有全局 `WebSocket`，复用 Temp/wsclient.mjs 的手写 CDP 连接（`wsConnect(url)` 返回 `{send, subEvent}`）。
+
+
+## 2026-12-20 13:2x — 第四篇文章上线：纪念冬日的第一场雪（m17698）
+
+### 需求
+用户：帮我给博客加上第四篇文章（`C:\Users\Chimven\Desktop\文章四.md`）。
+
+### 实现
+- `src/posts.json`：posts 数组头部插入新篇——slug `first-snow`、title `纪念冬日的第一场雪`、date `2026-12-19`、tag `诗词`、content 为源文去掉 H1 后的正文（日期地点引用行 `> 2026年12月19日  杭州` + 六行诗，段间空行原样保留）；不写已废弃的 excerpt / tags。
+- `src/assets/app.js:553` 上下篇注释补上《纪念冬日的第一场雪》。
+- `node tools/build.mjs` → build ok 707.3 KB / 9 files；app 33b4a4e7→3f48924c、style d3f6cde6→8788893b、NotoSerifSC 86c035c6→8921a7f8（322772→328120 B，新诗用字进入字体子集）。
+
+### 验证
+- headless Chrome dump-dom（1440×1000，临时静态服务 8123）：首页列表顺序 = 写在开篇（置顶）→ 纪念冬日的第一场雪 → 将DeepSeek网页版代入DeepSeek Harness → 远程控制你的 DeepSeek Harness。
+- post.html?slug=first-snow：`<title>纪念冬日的第一场雪 · Chimven 的博客</title>`，article = 1 个 blockquote + 6 个 `<p>` 诗行；上一篇 = deepseek-web-bridge（下一篇空）；deepseek-web-bridge 的下一篇 = first-snow。
+- 截图核对：列表页新篇显示在置顶篇之后；诗页标题、引用行、六行诗、页脚按钮与「上一篇」卡均正常，字体子集无缺字。
+
+### 踩坑
+- 修改 posts.json 要保留原文件的 CRLF 与 2 空格缩进：用字符串定位 `"posts": [\r\n` 处插入 `JSON.stringify(obj, null, 2)` 的 4 空格缩进块，再 JSON.parse 断言 posts.length===4。
+- headless Chrome 直接 `--screenshot` 会截到首页 booting 淡入的中间帧（整页近白）；加 `--force-prefers-reduced-motion` 即得最终态。

@@ -550,7 +550,7 @@ function renderPost(data) {
     return
   }
   document.title = `${post.title} · ${data.site?.title || '博客'}`
-  // 上下篇按发布时间正序排列（置顶不参与）：写在开篇 → 远程控制 DSH → 反代 DeepSeek 网页版。
+  // 上下篇按发布时间正序排列（置顶不参与）：写在开篇 → 远程控制 DSH → 反代 DeepSeek 网页版 → 纪念冬日的第一场雪。
   // loadData 的排序是「置顶优先 + 日期倒序」，直接取前后索引会把置顶文章当成中间篇，
   // 所以复制一份按 date 升序排（Array.sort 稳定，同日篇目保持 posts 内顺序）
   const chrono = [...posts].sort((a, b) => String(a.date).localeCompare(String(b.date)))

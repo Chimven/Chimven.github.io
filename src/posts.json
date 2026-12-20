@@ -19,6 +19,13 @@
   },
   "posts": [
     {
+      "slug": "first-snow",
+      "title": "纪念冬日的第一场雪",
+      "date": "2026-12-19",
+      "tag": "诗词",
+      "content": "> 2026年12月19日  杭州\n\n人间清宵多长梦\n\n孤风料峭人尽空\n\n寒雀枝头掠\n\n见杭城初雪\n\n染了黑发\n\n落了白头"
+    },
+    {
       "slug": "deepseek-web-bridge",
       "title": "将DeepSeek网页版代入DeepSeek Harness",
       "date": "2026-12-04",

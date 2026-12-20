@@ -792,7 +792,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 /* 年/月同字号 + 固定宽度的标签槽，让「年」与「月」落在同一竖列（标签仍靠左） */
 .grp-date { display: inline-block; width: 3.5em; text-align: right; white-space: nowrap; }
 .grp-month > .grp-head::after { font-size: 18px; }
-.grp-month .grp-inner a { padding-left: 30px; }
+.grp-month .grp-inner a { padding-left: 56px; }
 
 .drawer-empty { font-size: 13px; color: var(--text-mute); padding: 8px 0; }
 

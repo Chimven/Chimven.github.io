@@ -1739,6 +1739,7 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 本机 headless 永远 60fps（含 CPU 限流 8x、longtask=0），测不出实机卡顿；「120帧」只能靠设计守恒 + 像素级 A/B 兜底，不能拿帧率说事。
 
 ## 当前状态
+- 21:19 — 月份内文章标题缩进加大（m18263）：「文章标题再缩进一点，开头对齐“月”后面」→ .grp-month .grp-inner a padding-left 30px→56px，文本起点 x=80 与「月」右缘 80 对齐；折叠与 1440/390 亮暗复测 0 报错。详见文末条目。
 - 19:59 — 时间目录「年/月」单位字对齐（m18222–m18224）：用户澄清不是整行右对齐，是「月」与「年」同列。撤回 cf5d88a 的 flex-end；新增 .grp-date 3.5em 固定槽（右对齐）+ 月头改 16px 并去掉左 padding → 年/月字符矩形完全重合（64→80, cx72），标签仍在左侧、箭头仍在最右。详见文末条目。
 - 14:28 — 时间目录年/月标签右对齐（m18191–m18192）：按截图「右侧对其」把 .grp-year/.grp-month 的按钮改为 justify-content:flex-end（标签靠右，+ 紧邻右侧）；年/月箭头同为 18px，右缘精确对齐（CDP 实测 rightDelta 0）。详见文末条目。
 - 14:22 — 集合抽屉「时间」目录改为两级：年 → 月 → 文章（m18125）：去掉按日分组；byDate now 年 Map→月 Map；手风琴选择器改直接子代（不然展开年会顺带展开所有月）；新增月级缩进/字号；CDP 1440 与 390 亮暗验证通过。详见文末条目。
@@ -2290,3 +2291,18 @@ M.Chinven@outlook.com
 - Temp/blog_drawer_ym_test.py：1440 与 390 亮暗折叠/aria 复测通过，0 exception / 0 console error。
 - 截图已更新：blog-drawer-ym-desktop.png / -mobile.png / -mobile-dark.png；特写 Temp/blog-drawer-ym-crop2.png。
 - Build ok 712.1 KB / 9 files：style.26857a506f39e519.css、app.da54fd7fbb489af2.js。
+
+## 2026-12-20 21:19 — 月份内文章标题缩进到「月」字之后（m18263）
+
+### 需求
+用户：「文章标题再缩进一点，开头对齐“月”后面」
+
+### 实现
+- `src/assets/style.css`：`.grp-month .grp-inner a { padding-left: 30px; }` → `padding-left: 56px`。
+- `.grp-inner` 左缘 24px + 56px = 80px；CDP 实测「月」字 Range 右缘（monthCharR）= 80px，文本左缘 linkTextL = 80 → 与「月」后缘完全对齐（原来 30px → 54px 落在「12」下方）。
+- 只影响月份层级文章链接；标签/工具分组链接保持原 padding-left:16px。
+
+### 验证（CDP，Temp/blog_drawer_link_align_check.py，先点年再点 12 月）
+- monthCharL=64, monthCharR=80；linkBoxL=24, linkTextL=80, linkTextR=201.5, paddingLeft=56px → 起笔 = 月右缘。
+- Temp/blog_drawer_ym_test.py：1440 与 390 亮暗都过，0 exception / 0 console error；截图已更新 blog-drawer-ym-desktop.png / -mobile.png / -mobile-dark.png / crop2.png。
+- Build ok 712.1 KB / 9 files：assets/style.84e506ae97a3edd4.css assets/app.da54fd7fbb489af2.js、。

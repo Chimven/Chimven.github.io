@@ -43,6 +43,20 @@ function mdToHtml(src) {
     t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
     return t
   }
+  // 诗笺：:::verse … ::: 内每行一列竖排诗句；以 > 开头的行是落款（日期地点）
+  text = text.replace(/^:::verse[ \t]*\n([\s\S]*?)\n:::[ \t]*$/gm, (_, body) => {
+    const i = blocks.length
+    const lines = [], sign = []
+    for (const raw of body.split('\n')) {
+      const l = raw.trim()
+      if (!l) continue
+      if (l[0] === '>') sign.push(l.replace(/^>\s?/, ''))
+      else lines.push(l)
+    }
+    // 顶部装饰：两侧细线夹一片雪花；右下角「诗」字小印（纯装饰）
+    blocks.push(`<div class="verse"><div class="verse-orn" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h20M12 2v20M20 16l-4-4 4-4M4 8l4 4-4 4M16 4l-4 4-4-4M8 20l4-4 4 4"/></svg></div><div class="verse-lines">${lines.map((l) => `<p>${inline(l)}</p>`).join('')}</div>${sign.length ? `<footer class="verse-sign">${sign.map(inline).join('<br>')}</footer>` : ''}<span class="verse-seal" aria-hidden="true">诗</span></div>`)
+    return `\u0000BLOCK${i}\u0000`
+  })
   const lines = text.split('\n')
   const out = []
   let para = [], list = null, quote = []

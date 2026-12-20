@@ -1739,6 +1739,7 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 本机 headless 永远 60fps（含 CPU 限流 8x、longtask=0），测不出实机卡顿；「120帧」只能靠设计守恒 + 像素级 A/B 兜底，不能拿帧率说事。
 
 ## 当前状态
+- 13:40 — 诗词文章排版重做 + 上传日期（m18010）：`first-snow` date → 2026-12-20（今天），落款 2026年12月19日 杭州 移到诗后保留；六行诗改 `:::verse` 诗笺 → 竖排六列（自右向左）+ 雪花饰线 + 冷调晕染圆角卡 + 「诗」印 + 逐列淡入。CDP 5 组（1440/390/320 × 亮暗）无溢出、0 报错。详见文末条目。
 - 13:3x — 集合抽屉「时间」分组乱序修复（m17871）：fillDrawer 的 groups() 之前直接用「置顶优先」排序过的 posts，置顶的《写在开篇》(11-25) 被插到 12-19 与 12-04 之间；byDate 改用按 date 倒序重新排的副本分组，标签分组不动。详见文末条目。
 - 13:2x — 第四篇文章上线（m17698）：按 C:\Users\Chimven\Desktop\文章四.md 新增《纪念冬日的第一场雪》（slug first-snow，2026-12-19，tag 诗词），内容为源文去 H1 后的日期地点引用 + 六行诗；只见 src/posts.json、app.js 注释与构建产物，详见文末条目。
 - 12:4x — 反代文章补 Release 下载链接（m11051）：v0.3.0 Release 已由用户在网页发布（published_at 2026-12-04T18:34:35Z，附件 deepseek-web-bridge-0.3.0.zip 118,705 B，prerelease=false、draft=false）。posts.json 反代文「相关链接」追加「下载 v0.3.0 zip（118 KB）— Release 发布产物，零依赖解压即用（Node ≥ 18，无需 npm install）」指向固定下载 URL https://github.com/Chimven/deepseek-web-bridge/releases/download/v0.3.0/deepseek-web-bridge-0.3.0.zip。Desktop 提交博客.bat 同步完善到 v3：新增 4 号守卫（八件核心文件存在性）与 5 号守卫（posts.json 结构 + slug 唯一性，python 一行断言），推送后追加远端 HEAD 对齐核对与线上站点/posts.json 存活检查；沿用「文件保持纯 ASCII、中文只出现在路径字面量」规则。
@@ -2200,3 +2201,22 @@ M.Chinven@outlook.com
 - headless Chrome dump-dom：`#drawerByDate` 组头 = 2026 年 12 月 19 日 → 2026 年 12 月 4 日 → 2026 年 11 月 25 日；11-25 组内为《写在开篇》《远程控制你的 DeepSeek Harness》。
 - 首页列表不变（置顶仍在前）：写在开篇 → 纪念冬日的第一场雪 → 将DeepSeek网页版代入DeepSeek Harness → 远程控制你的 DeepSeek Harness。
 - 标签组顺序不变（伊始 / 诗词 / 有关DSH）。
+
+## 2026-12-20 13:40 — 诗词排版：竖排诗笺 + 上传日期改为今天（m18010）
+
+### 需求
+用户（m18010）：「诗词那个文章里，上传时间写今天，我自己放的时间戳放在诗词末尾，还有现在诗词的排版太素太一般了，帮我看看怎么排版好看」。① 上传日期（first-snow 的 date）= 今天 2026-12-20；② 诗末原有落款 2026年12月19日 杭州 不动、仍在诗后；③ 排版重做。
+
+### 实现
+- `src/posts.json` 的 `first-snow`：`date` "2026-12-19" → "2026-12-20"；六行诗逐字未改，外层改为 `:::verse` 诗笺块，`> 2026年12月19日  杭州`（原在诗前）移到诗后作为落款。
+- `src/assets/app.js` `mdToHtml()`：新增 `:::verse … :::` 块级语法（借 blocks 占位，同代码块）——块内每行 → `<p>`，`>` 行 → `<footer class="verse-sign">`；输出 `<div class="verse">` + `.verse-orn`（雪花 SVG）+ `.verse-lines` + `.verse-sign` + `.verse-seal`（「诗」字小印，aria-hidden）。
+- `src/assets/style.css`：`.verse` 圆角 24 诗笺卡（淡冷调 radial 晕染 + 纸面 + 内高光；`--verse-tint` / `--verse-paper` / `--verse-edge` 亮暗三处各补一组）；`.verse-lines` = `writing-mode: vertical-rl; text-orientation: upright;` + `display:flex; flex-direction:column; justify-content:center; align-items:flex-start; width:100%` → 六列自右向左、顶端对齐；行 clamp(21px,4.8vw,27px)、line-height 1.72、letter-spacing .22em；≤420px：gap 8px、字距 .18em、卡内边距 12px；`.verse-orn` 两侧渐隐细线夹 22px 雪花；`.verse-sign` 居中 12.5px、white-space:pre-wrap（保留两空格）；`.verse-seal` 32px accent 方块（rotate 5°）；`verseIn` 逐列淡入（0→.35s，+0.07s/列），reduced-motion 关。
+- 坑：vertical-rl 的 flex 容器只 `justify-content:center` 不居中（块宽缩成内容宽）→ 补 `width:100%` 实测居中（列 526..914，卡 384..1056，中心 720）。
+- `node tools/build.mjs` → build ok 712.4 KB / 9 files；app 9d1967b4→707883724，style 58770a91→eaeaca79，字体 NotoSerifSC b1dd0e89 不变。
+
+### 验证（CDP Emulation；脚本 Temp/blog_cdp_verify.py）
+- 1440×1100 亮/暗、390×844 亮/暗、320×700 亮：`documentElement.scrollWidth === innerWidth`（1440/390/320），无溢出元素，0 exception / 0 console error，六列 opacity 最终全 1；`.article-meta` = 「2026 年 12 月 20 日」；`.verse-sign` textContent = 「2026年12月19日  杭州」。
+- 小屏无裁切：390 六列 67..323（卡 30..360）；320 列 32..288（卡 20..300）；印 310..344 / 250..284。
+- 坑：Chrome headless `--window-size=390` 受最小窗宽限制会按 ~500+ 布局再裁图（假溢出）；须用 CDP Emulation 才是真 390。`--force-dark-mode` 截出空黑图，改 `Emulation.setEmulatedMedia` prefers-color-scheme=dark 正常。
+- 截图：Temp/blog-poem-final-desktop.png / -mobile.png / -tiny.png / -desktop-dark.png / -mobile-dark.png。
+

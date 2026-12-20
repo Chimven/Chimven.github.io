@@ -789,7 +789,8 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 .grp-month + .grp-month { border-top: 1px solid var(--line-soft); }
 .grp-month > .grp-head { padding: 10px 0 10px 14px; font-size: 14px; color: var(--text-soft); }
 .grp-month.open > .grp-head { color: var(--text); }
-.grp-month > .grp-head::after { font-size: 16px; }
+.grp-year > .grp-head, .grp-month > .grp-head { justify-content: flex-end; gap: 10px; text-align: right; }
+.grp-month > .grp-head::after { font-size: 18px; }
 .grp-month .grp-inner a { padding-left: 30px; }
 
 .drawer-empty { font-size: 13px; color: var(--text-mute); padding: 8px 0; }

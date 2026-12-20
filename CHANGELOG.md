@@ -1739,6 +1739,7 @@ index/post/about 三页 `style.css?v=20261203` → `?v=20261204`。
 - 本机 headless 永远 60fps（含 CPU 限流 8x、longtask=0），测不出实机卡顿；「120帧」只能靠设计守恒 + 像素级 A/B 兜底，不能拿帧率说事。
 
 ## 当前状态
+- 14:28 — 时间目录年/月标签右对齐（m18191–m18192）：按截图「右侧对其」把 .grp-year/.grp-month 的按钮改为 justify-content:flex-end（标签靠右，+ 紧邻右侧）；年/月箭头同为 18px，右缘精确对齐（CDP 实测 rightDelta 0）。详见文末条目。
 - 14:22 — 集合抽屉「时间」目录改为两级：年 → 月 → 文章（m18125）：去掉按日分组；byDate now 年 Map→月 Map；手风琴选择器改直接子代（不然展开年会顺带展开所有月）；新增月级缩进/字号；CDP 1440 与 390 亮暗验证通过。详见文末条目。
 - 13:52 — 竖排诗去装饰（m18047）：按「这个排版很好，只保留文字就好」删雪花/饰线/「诗」印/卡片底与圆角，只留竖排六列 + 落款；字体子集随源文改动重算。详见文末条目。
 - 13:40 — 诗词文章排版重做 + 上传日期（m18010）：`first-snow` date → 2026-12-20（今天），落款 2026年12月19日 杭州 移到诗后保留；六行诗改 `:::verse` 诗笺 → 竖排六列（自右向左）+ 雪花饰线 + 冷调晕染圆角卡 + 「诗」印 + 逐列淡入。CDP 5 组（1440/390/320 × 亮暗）无溢出、0 报错。详见文末条目。
@@ -2256,3 +2257,18 @@ M.Chinven@outlook.com
 - 点年：year open / aria-expanded=true，年 body 81px；两个月 open=false、month body 均 0（嵌套不串开 ✓）；月头各 40px。
 - 点「12 月」：月 open / aria=true、月 body 83px，两条链接「纪念冬日的第一场雪」「将DeepSeek网页版代入DeepSeek Harness」高 41；「11 月」body 仍 0。
 - 1440×1000 亮、390×844 亮/暗：0 exception / 0 console error；截图目视层级（年 16px、月 14px 缩进 14px、链接缩进 30px）正常。
+
+## 2026-12-20 14:28 — 时间目录年/月标签右对齐（m18191–m18192）
+
+### 需求
+用户发来截图（106×97，只有「2026 年」「12 月」两个左错开的标签）+ 文字「右侧对其」→ 把年、月标签右对齐。
+
+### 实现
+- `src/assets/style.css`：加 `.grp-year > .grp-head, .grp-month > .grp-head { justify-content: flex-end; gap: 10px; text-align: right; }`（原 `.grp-head` 是 `justify-content: space-between`，标签在左、+ 在最右）。只影响时间目录的年/月两行，标签组/工具不动。
+- `.grp-month > .grp-head::after` 的 font-size 16px → 18px（与年层箭头同宽，文字右缘才能精确对齐）。副作用：月头高度 40→43px，展开年份的 body 高度 81→87px。
+- 构建：build ok 712.1 KB / 9 files；assets/style.b4269844ec62b97d.css assets/app.a6ae1e998396a64b.js、。
+
+### 验证
+- CDP（Temp/blog_drawer_align_check.py，Range 文本矩形）：年文本 l 279.2 → r 334.5；月文本 l 303.8 → r 334.5，rightDelta 0；两箭头 ::after 宽都 11.5312px。
+- 折叠交互仍通过 Temp/blog_drawer_ym_test.py：点年只展开月（month body 0），点「12 月」展开 2 篇；1440 与 390 亮暗 0 exception / 0 console error。
+- 截图：Temp/blog-drawer-ym-desktop.png / -mobile.png / -mobile-dark.png 已更新为右对齐版。

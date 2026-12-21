@@ -50,15 +50,29 @@ def squircle_png(im, px=FAVICON_PX, n=FAVICON_N):
     return buf.getvalue()
 
 
+def write_mobile_icons(im, out_dir):
+    """给手机补的标准图标：favicon.ico + 16/32 PNG + apple-touch-icon 180 + manifest 192/512。"""
+    for px in (16, 32, 192, 512):
+        with open(os.path.join(out_dir, "favicon-%dx%d.png" % (px, px)), "wb") as fh:
+            fh.write(squircle_png(im, px=px))
+    ico = Image.open(io.BytesIO(squircle_png(im, px=64))).convert("RGBA")
+    ico.save(os.path.join(out_dir, "favicon.ico"), format="ICO", sizes=[(16, 16), (32, 32), (48, 48)])
+    # apple-touch-icon: iOS 自己会裁圆角，源图用满幅头像（透明角会变黑）
+    touch = im.convert("RGB").resize((180, 180), Image.LANCZOS).quantize(colors=128, method=Image.FASTOCTREE, dither=Image.Dither.NONE)
+    touch.save(os.path.join(out_dir, "apple-touch-icon.png"), "PNG", optimize=True)
+
+
 def main():
     src_dir, out_dir = sys.argv[1], sys.argv[2]
     os.makedirs(out_dir, exist_ok=True)
     avatar_bytes = optimize_avatar(src_dir, out_dir)
-    png = squircle_png(Image.open(os.path.join(src_dir, "avatar.jpg")))
+    im = Image.open(os.path.join(src_dir, "avatar.jpg"))
+    png = squircle_png(im)
     b64 = base64.b64encode(png).decode()
     with open(os.path.join(out_dir, "favicon.txt"), "w", encoding="ascii") as fh:
         fh.write(b64)
-    print("avatar: %d B; favicon: %d B png / %d b64" % (avatar_bytes, len(png), len(b64)), flush=True)
+    write_mobile_icons(im, out_dir)
+    print("avatar: %d B; favicon: %d B png / %d b64; mobile icons written" % (avatar_bytes, len(png), len(b64)), flush=True)
 
 
 if __name__ == "__main__":

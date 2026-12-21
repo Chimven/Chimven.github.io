@@ -2306,3 +2306,18 @@ M.Chinven@outlook.com
 - monthCharL=64, monthCharR=80；linkBoxL=24, linkTextL=80, linkTextR=201.5, paddingLeft=56px → 起笔 = 月右缘。
 - Temp/blog_drawer_ym_test.py：1440 与 390 亮暗都过，0 exception / 0 console error；截图已更新 blog-drawer-ym-desktop.png / -mobile.png / -mobile-dark.png / crop2.png。
 - Build ok 712.1 KB / 9 files：assets/style.84e506ae97a3edd4.css assets/app.da54fd7fbb489af2.js、。
+
+## 2026-12-21 22:30 — 补齐手机端图标声明（m00251）
+
+### 需求
+用户：「手机浏览器标签页上为什么不能像电脑浏览器标签页上可以显示我的头像」
+
+### 实现
+- 原站点只用 `<link rel="icon">` 内嵌了一枚 64px PNG data URI，缺少 `apple-touch-icon` 和 web manifest；iOS 的收藏/主屏幕、Android 的安装图标没有头像可用。移动浏览器的标签栏是否显示 favicon 本身由浏览器 UI 决定，网页只能把可用入口补全。
+- `tools/image_assets.py`：新增 `write_mobile_icons()`，生成 `favicon.ico`（16/32/48 三帧）、`favicon-16x16.png`、`favicon-32x32.png`、`favicon-192x192.png`、`favicon-512x512.png`、`apple-touch-icon.png`（180，满幅头像，圆角交给 iOS 裁）。
+- `tools/build.mjs`：构建时把图标写到站点根目录，新增 `site.webmanifest`（start_url/display/theme + 192/512 icons）；四页的 `<link rel="icon">` 占位替换为 ico + 32 + 16 + apple-touch + manifest 五枚 link，不再内嵌 3852 字符的 base64 favicon。
+
+### 验证
+- 图片：ICO 3 帧 16/32/48；PNG 尺寸 16/32/192/512、apple-touch 180，均正常解码；manifest JSON 合法。
+- 本地 HTTP：四页与 10 个图标/manifest 全部 200（manifest Content-Type application/manifest+json）；headless Chrome 载入 index，0 console error，图标 link 渲染正常。
+- 构建：build ok 828.9 KB / 16 files，旧 asset hash 不变（style.84e506ae97a3edd4.css、app.da54fd7fbb489af2.js）。

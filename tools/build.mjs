@@ -118,9 +118,31 @@ function main () {
     data.site.avatar = 'assets/' + avName
   }
 
-  // 7) favicon
-  const faviconB64 = fs.readFileSync(path.join(TMP, 'favicon.txt'), 'utf8').trim()
-  const faviconLink = '<link rel="icon" type="image/png" href="data:image/png;base64,' + faviconB64 + '">'
+  // 7) favicon + 手机图标（实体文件，替代原来的 data URI）
+  const iconFiles = ['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'favicon-192x192.png', 'favicon-512x512.png', 'apple-touch-icon.png']
+  for (const f of iconFiles) {
+    const b = fs.readFileSync(path.join(TMP, f))
+    fs.writeFileSync(path.join(OUT, f), b)
+    emit(f, b.length)
+  }
+  const manifest = {
+    name: 'Chimven 的博客', short_name: 'Chimven 的博客', start_url: './',
+    display: 'standalone', background_color: '#FBFAF8', theme_color: '#FBFAF8',
+    icons: [
+      { src: 'favicon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { src: 'favicon-512x512.png', sizes: '512x512', type: 'image/png' },
+    ],
+  }
+  const manifestBuf = Buffer.from(JSON.stringify(manifest))
+  fs.writeFileSync(path.join(OUT, 'site.webmanifest'), manifestBuf)
+  emit('site.webmanifest', manifestBuf.length)
+  const faviconLink = [
+    '<link rel="icon" href="favicon.ico" sizes="any">',
+    '<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">',
+    '<link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">',
+    '<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">',
+    '<link rel="manifest" href="site.webmanifest">',
+  ].join('')
 
   // 8) 三个主页面 + 404
   const fontPreload = (fam) => '<link rel="preload" href="assets/fonts/' + fam + '.' + fontHash[fam] + '.woff2" as="font" type="font/woff2" crossorigin>'

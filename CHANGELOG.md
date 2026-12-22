@@ -2336,3 +2336,15 @@ M.Chinven@outlook.com
 - headless Chrome（本地）：首页 5 张卡片顺序为「写在开篇」（置顶）→「相簿上线公告」→「纪念冬日的第一场雪」→「将DeepSeek网页版代入DeepSeek Harness」→「远程控制你的 DeepSeek Harness」；#drawerByTool 有 2 个 `.tool-item`，第一个 href 为 `https://chimven.github.io/Chimven-album/`、`target="_blank"`；0 console error。向 TOOLS 追加模拟新工具后排序仍为「Chimven 的相簿」「远程控制 DeepSeek Harness」「未来新工具」。
 - 文章页：h1/title 为《相簿上线公告》，链接可点击，上一篇为《纪念冬日的第一场雪》；about 两处新文案已渲染。
 - 发布前检查发现相簿站 404（仓库有内容但 `has_pages=false`）；用已存 GitHub 凭据 POST `/repos/Chimven/Chimven-album/pages` 启用 main/(root) Pages（201），约 30 秒后构建完成；`https://chimven.github.io/Chimven-album/` 现返回 200（title「Chimven 的相簿」，本地静态资源均 200）。
+
+## 2026-12-22 11:33 — 相簿上线公告标题改全称
+
+### 需求
+用户：「改全称：”Chimven 的相簿“上线公告。引号请使用特殊类型的引号，和正文里那样」。
+
+### 实现
+- `src/posts.json` 中 `album-launch` 的 title 由「相簿上线公告」改为「Chimven 的相簿」上线公告（使用与正文一致的「」角括号），slug 不变。
+- `node tools/build.mjs` → 836.7 KB / 16 files；三页内联数据与文章标题同步。
+
+### 验证
+- 源数据及 index/post/about 三页 HTML 均出现新标题；首页卡片、文章页标题同步更新。

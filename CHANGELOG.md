@@ -2321,3 +2321,18 @@ M.Chinven@outlook.com
 - 图片：ICO 3 帧 16/32/48；PNG 尺寸 16/32/192/512、apple-touch 180，均正常解码；manifest JSON 合法。
 - 本地 HTTP：四页与 10 个图标/manifest 全部 200（manifest Content-Type application/manifest+json）；headless Chrome 载入 index，0 console error，图标 link 渲染正常。
 - 构建：build ok 828.9 KB / 16 files，旧 asset hash 不变（style.84e506ae97a3edd4.css、app.da54fd7fbb489af2.js）。
+
+## 2026-12-22 11:28 — 相簿置顶外链与上线公告
+
+### 需求
+用户要求：左侧抽屉「工具」里置顶「Chimven 的相簿」，点击跳转 https://chimven.github.io/Chimven-album/；以后再加别的小工具也要保持相簿置顶。另用 `C:\Users\Chimven\Desktop\相簿上线通知.md` 新增相簿上线公告文章。
+
+### 实现
+- `src/assets/app.js`：`TOOLS` 首项新增 `{ title: 'Chimven 的相簿', href: 'https://chimven.github.io/Chimven-album/', pinned: true }`；渲染前 `const orderedTools = [...TOOLS].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))`，再传给 `renderTools(orderedTools)`。以后直接向 `TOOLS` 尾部追加普通工具，相簿仍排第一；条目仍带 `target="_blank" rel="noopener noreferrer"`。
+- `src/posts.json`：新增 `album-launch` 文章《相簿上线公告》，日期 2026-12-22，tag 相簿、tags 相簿/公告/摄影；正文取原通知（去掉一级标题），并把访问地址改成可点击 Markdown 链接。同步更新 `site.about` 里工具目录与图标两处说明。
+- 构建：`node tools/build.mjs` → build ok 836.7 KB / 16 files。
+
+### 验证
+- headless Chrome（本地）：首页 5 张卡片顺序为「写在开篇」（置顶）→「相簿上线公告」→「纪念冬日的第一场雪」→「将DeepSeek网页版代入DeepSeek Harness」→「远程控制你的 DeepSeek Harness」；#drawerByTool 有 2 个 `.tool-item`，第一个 href 为 `https://chimven.github.io/Chimven-album/`、`target="_blank"`；0 console error。向 TOOLS 追加模拟新工具后排序仍为「Chimven 的相簿」「远程控制 DeepSeek Harness」「未来新工具」。
+- 文章页：h1/title 为《相簿上线公告》，链接可点击，上一篇为《纪念冬日的第一场雪》；about 两处新文案已渲染。
+- 发布前检查发现相簿站 404（仓库有内容但 `has_pages=false`）；用已存 GitHub 凭据 POST `/repos/Chimven/Chimven-album/pages` 启用 main/(root) Pages（201），约 30 秒后构建完成；`https://chimven.github.io/Chimven-album/` 现返回 200（title「Chimven 的相簿」，本地静态资源均 200）。

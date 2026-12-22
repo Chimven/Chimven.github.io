@@ -308,10 +308,13 @@ function buildChrome() {
 }
 
 /* ---------- 集合抽屉内容 ---------- */
-/* 工具（外链）目录：整个「工具」本身是一个可展开组，点组头展开后直接列出站点名链接（target=_blank） */
+/* 工具（外链）目录：整个「工具」本身是一个可展开组，点组头展开后直接列出站点名链接（target=_blank）。
+   相簿用 pinned 标记置顶；渲染前按 pinned 排序，之后直接往 TOOLS 尾部追加工具也不会挤掉它。 */
 const TOOLS = [
+  { title: 'Chimven 的相簿', href: 'https://chimven.github.io/Chimven-album/', pinned: true },
   { title: '远程控制 DeepSeek Harness', href: 'https://chimven.github.io/chimven-dsh-remote/' },
 ]
+const orderedTools = [...TOOLS].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
 function fillDrawer(data) {
   // 工具目录：一个 grp（组头=工具），body 直接铺工具链接，无二级分组
   const renderTools = (tools) => tools.length ? `
@@ -370,7 +373,7 @@ function fillDrawer(data) {
   if (boxDate) boxDate.innerHTML = byDate
   if (boxTag) boxTag.innerHTML = byTag
   const boxTool = $('#drawerByTool')
-  if (boxTool) boxTool.innerHTML = renderTools(TOOLS)
+  if (boxTool) boxTool.innerHTML = renderTools(orderedTools)
   // 手风琴：点击展开/收起，交给 CSS grid 过渡
   $$('.grp-head').forEach((head) => {
     head.addEventListener('click', () => {
@@ -589,7 +592,7 @@ function renderPost(data) {
     return
   }
   document.title = `${post.title} · ${data.site?.title || '博客'}`
-  // 上下篇按发布时间正序排列（置顶不参与）：写在开篇 → 远程控制 DSH → 反代 DeepSeek 网页版 → 纪念冬日的第一场雪。
+  // 上下篇按发布时间正序排列（置顶不参与）：写在开篇 → 远程控制 DSH → 反代 DeepSeek 网页版 → 纪念冬日的第一场雪 → 相簿上线公告。
   // loadData 的排序是「置顶优先 + 日期倒序」，直接取前后索引会把置顶文章当成中间篇，
   // 所以复制一份按 date 升序排（Array.sort 稳定，同日篇目保持 posts 内顺序）
   const chrono = [...posts].sort((a, b) => String(a.date).localeCompare(String(b.date)))

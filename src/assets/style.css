@@ -1091,7 +1091,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 /* 设置项旁的小注（如「仅电脑端」） */
 .row-note { margin-left: 8px; font-size: 11.5px; color: var(--text-mute); white-space: nowrap; }
 /* 正文宽度只在电脑端可调：窄视口隐藏该行（手机上不出现） */
-@media (max-width: 767px) { .setting-row.desktop-only { display: none; } }
+@media (max-width: 767px), (max-height: 500px) and (max-width: 940px) and (pointer: coarse) { .setting-row.desktop-only { display: none; } }
 /* 文章页正文宽度切换时平滑过渡（切换只改 --measure → .wrap max-width） */
 body[data-page="post"] .wrap { transition: max-width .35s cubic-bezier(.32,.72,0,1); }
 /* 方片按钮：小倒圆角；选中态由独立滑块平移呈现 */
@@ -1290,6 +1290,114 @@ body[data-page="home"].warm .header-glass {
 }
 body[data-page="post"].warm .article-bar-bg {
   opacity: .004 !important; visibility: visible !important; transition: none !important;
+}
+
+/* ============ 手机端深度适配（≤640px 或触屏横屏） ============
+   以 390×844 为基准，同时兼顾 320×568 与手机横屏。这里只做触屏/窄屏的版式与
+   触控面：玻璃仍是主角，但把位移强度降下来，避免边缘折射被横向放大成「错位」。 */
+@media (max-width: 640px), (max-height: 500px) and (max-width: 940px) and (pointer: coarse) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  .page-scroll { scroll-padding-top: calc(var(--safe-t) + 72px); }   /* 锚点/代码块对齐不被顶栏盖住 */
+
+  /* 手机用低强度折射（只用桌面 42%）。位移以 objectBoundingBox 为单位，同一 scale 在
+     宽胶囊、分页卡和面板上会被横向放大，触屏上像整块内容错位；高光、磨砂、居中与
+     不透明度都不动。桌面仍用原强度。 */
+  .liquid { --lg-refract: url(#liquidLensCardPhone); }
+  .liquid.liquid-sm, .liquid.liquid-fine { --lg-refract: url(#liquidLensSmPhone); }
+  .liquid.liquid-pill { --lg-refract: url(#liquidLensPillPhone); }
+  .liquid.liquid-wide { --lg-refract: url(#liquidLensWidePhone); }
+  .liquid.liquid-panel { --lg-refract: url(#liquidLensPanelPhone); }
+
+  /* 首页首屏：标题 14vh、列表 8vh、顶栏 22vh 共用同一节奏，第一篇紧接标题出现，
+     不再留 42vh 的空白。渐变顶栏随之上移到内容真正经过的区域。 */
+  .title-x { top: clamp(84px, 14vh, 126px); }
+  body[data-page="home"] main { padding-top: clamp(84px, 14vh, 126px); }
+  body[data-page="home"].view-list .posts { padding-top: clamp(56px, 8vh, 76px); }
+  .header-glass { height: clamp(132px, 22vh, 210px); }
+
+  /* 设置：手机不再用固定的 40vh 短卡片（会裁掉第三行），改由内容决定高度；
+     内容再长则内部滚动。短/长 detent 手势在 JS 里也只保留给桌面。 */
+  .sheet.settings-sheet .sheet-panel,
+  .sheet.settings-sheet.expanded .sheet-panel {
+    height: auto;
+    max-height: calc(100vh - var(--safe-t) - 24px);
+    max-height: calc(100dvh - var(--safe-t) - 24px);
+  }
+  .sheet.settings-sheet .sheet-scroll,
+  .sheet.settings-sheet.expanded .sheet-scroll {
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding-bottom: 20px;
+  }
+  .sheet.settings-sheet .sheet-bar { height: 72px; padding-left: 24px; padding-right: 16px; cursor: grab; }
+  .sheet-close { width: 44px; height: 44px; margin-top: 0; }
+  .sheet-close svg { width: 17px; height: 17px; }
+  .sheet.settings-sheet .setting-row { padding: 16px 0; gap: 12px; }
+  .sheet.settings-sheet .pill-group { flex: 1; max-width: 248px; gap: 4px; border-radius: 12px; }
+  .sheet.settings-sheet .pill { flex: 1; min-height: 44px; padding: 10px 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+  .sheet.settings-sheet .pill-thumb { border-radius: 10px; }
+  .sheet.settings-sheet input.sl { height: 44px; --knob: 24px; }
+  .sheet.settings-sheet .slider-row { gap: 6px; }
+  .sheet.settings-sheet .slider-head { padding: 4px 0 2px; }
+  .sheet.settings-sheet .slider-scale { font-size: 12px; }
+  .sheet.settings-sheet .switch { width: 52px; height: 32px; }
+  .sheet.settings-sheet .switch::before { content: ""; position: absolute; inset: -8px -4px; border-radius: 999px; }
+  .sheet.settings-sheet .switch::after { width: 26px; height: 26px; }
+  /* .switch.on::after 的 translateX(20px) 不变：3 + 20 + 26 = 49，52 宽两边各留 3px */
+
+  /* 更新信息：手机给到 86dvh，首条不再只露出标题；顶部下拉关闭由 JS 处理。 */
+  .updates-sheet .sheet-panel {
+    height: min(86vh, 760px);
+    height: min(86dvh, 760px);
+    max-height: calc(100vh - var(--safe-t) - 16px);
+    max-height: calc(100dvh - var(--safe-t) - 16px);
+  }
+  .updates-sheet .sheet-bar { height: 72px; }
+  .updates-sheet .sheet-scroll { padding: 0 20px 28px; }
+  .update-item { padding: 18px 0 20px; }
+  .update-title { font-size: 17px; line-height: 1.5; }
+  .update-text { font-size: 13.5px; line-height: 1.85; }
+  .update-date { font-size: 12px; }
+
+  /* 关于：链接卡改到文末流内，不再在页面顶部盖住正文；每个链接至少 44px 高。 */
+  .about { padding-top: calc(var(--safe-t) + 86px); padding-bottom: 64px; }
+  .about-head { margin-bottom: 36px; }
+  .avatar { margin-bottom: 20px; }
+  .links {
+    position: static; left: auto; bottom: auto; transform: none;
+    width: fit-content; max-width: 100%; margin: 36px auto 0;
+  }
+  .link-btn { min-height: 44px; padding: 10px 13px; font-size: 12.5px; }
+
+  /* 文章：分享、下载、复制代码都扩到 ≥44px 的可按面积；代码区顶部同步加高，互不覆盖。 */
+  .article-foot { gap: 10px; }
+  .dl-btn { width: 44px; height: 44px; }
+  .dl-btn svg { width: 17px; height: 17px; }
+  .share-btn { min-height: 44px; padding: 11px 18px; }
+  .share-btn svg { width: 16px; height: 16px; }
+  .code-copy { top: 6px; right: 6px; width: 44px; height: 44px; border-radius: 10px; }
+  .code-copy svg { width: 17px; height: 17px; }
+  .prose .code-block pre { padding-top: 54px; }
+  .code-lang { top: 20px; }
+
+  /* 集合抽屉：标题链接、年份头和文章条目都有足够大的竖向触控面。 */
+  .drawer-title { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 30px; }
+  .grp-head { min-height: 46px; padding-top: 10px; padding-bottom: 10px; }
+  .grp-inner a { display: flex; align-items: center; min-height: 44px; padding-top: 8px; padding-bottom: 8px; line-height: 1.45; }
+}
+
+/* 横屏手机：宽度超过 640px，但可用高度只有约 390px。标题略收一点，设置卡片的
+   标题栏和三行间距也收一点，让三项设置不必滚动就能全部看到。 */
+@media (max-height: 500px) and (max-width: 940px) and (pointer: coarse) {
+  .site-title { font-size: 38px; }
+  .sheet.settings-sheet .sheet-bar { height: 60px; }
+  .sheet.settings-sheet .setting-row { padding-top: 12px; padding-bottom: 12px; }
+}
+
+/* 触屏没有 hover：点按后不要把按钮停留在上浮/放大状态（会像按钮「错位」）。
+   用 :not(:active) 让按压态继续生效；桌面下鼠标悬停不受影响。 */
+@media (hover: none), (pointer: coarse) {
+  .fab:hover:not(:active), .pager a:hover:not(:active), .dl-btn:hover:not(:active), .avatar:hover:not(:active) { transform: none; }
+  .avatar:hover:not(:active) { opacity: 1; }
 }
 
 /* ============ 可访问性降级：增强对比度 ============

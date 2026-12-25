@@ -282,7 +282,7 @@ function buildChrome() {
 
   // 设置面板（短卡片 → 长卡片）
   const sheet = document.createElement('div')
-  sheet.className = 'sheet'; sheet.id = 'settingsSheet'
+  sheet.className = 'sheet settings-sheet'; sheet.id = 'settingsSheet'
   sheet.innerHTML = `
     <div class="sheet-bd" id="settingsBd"></div>
     <div class="sheet-panel liquid liquid-panel" id="sheetPanel">
@@ -339,6 +339,7 @@ function buildChrome() {
 
 /* ---------- 更多：右上角的玻璃卡片 ---------- */
 const UPDATE_INFO = [
+  { date: '2026-12-26', title: '手机端阅读与触控体验优化', text: '重新排布手机上的首页、设置、更新、关于与文章页：上滑即见文章，设置三项完整可见，链接卡移至文末，复制、下载、分享与抽屉条目都扩大到至少 44px；同时修复回到列表后的残余滚动、点按按钮后的悬停偏移，并补上手机横屏适配。' },
   { date: '2026-12-25', title: '液态玻璃、更新信息与阅读恢复', text: '全站按钮、菜单、设置和更新卡片改用折射液态玻璃（增强对比度时自动降级为实色），首页列表顶部加入四层渐进模糊；「更新信息」改为独立卡片，更多与设置按钮交换并收紧菜单。支持浏览器后退恢复上一页和阅读位置，返回时以最近一次的主题、字号、宽度与动效设置覆盖旧页，并修复集合抽屉滚动条穿出圆角。' },
   { date: '2026-12-22', title: '相簿上线公告', text: '置顶相簿入口，发布《「Chimven 的相簿」上线公告》，并将标题改为全称。' },
   { date: '2026-12-21', title: '补齐站点图标与 Web App Manifest', text: '补齐手机端 favicon、apple-touch-icon 与 Web App Manifest。' },
@@ -466,9 +467,44 @@ function initUpdatesSheet() {
       : document.activeElement instanceof HTMLElement ? document.activeElement : null
     sheet.classList.add('show')
     syncOverlayLock()
+    panel.style.transition = ''; panel.style.transform = ''
     scroller.scrollTop = 0
     closeBtn.focus({ preventScroll: true })
   }
+
+  // 手机端：在滚动区顶部继续往下拉，卡片跟手移动；松手后超过阈值就关闭。
+  // 只接管 scrollTop=0 且向下拖的动作，正文向上滚动仍交给浏览器。
+  let ty = null, tx = 0, tt = 0, dragging = false
+  sheet.addEventListener('touchstart', (e) => {
+    if (!isNarrowSheet() || e.touches.length !== 1 || e.target.closest('button, a, input')) { ty = null; return }
+    ty = e.touches[0].clientY; tx = e.touches[0].clientX; tt = Date.now(); dragging = false
+  }, { passive: true })
+  sheet.addEventListener('touchmove', (e) => {
+    if (ty === null || e.touches.length !== 1) return
+    const dx = e.touches[0].clientX - tx, dy = e.touches[0].clientY - ty
+    if (Math.abs(dx) > Math.abs(dy) * 1.3) return
+    if (dy > 0 && scroller.scrollTop <= 1) {
+      dragging = true
+      panel.style.transition = 'none'
+      panel.style.transform = 'translateY(' + Math.min(dy, innerHeight * .7) + 'px)'
+      e.preventDefault()
+    } else if (dragging && scroller.scrollTop > 1) {
+      dragging = false; panel.style.transition = ''; panel.style.transform = ''
+    }
+  }, { passive: false })
+  sheet.addEventListener('touchend', (e) => {
+    if (ty === null) return
+    if (dragging) {
+      const dy = e.changedTouches[0].clientY - ty
+      panel.style.transition = ''
+      if (dy > 84 || dy / Math.max(1, Date.now() - tt) > .5) close()
+      panel.style.transform = ''
+    }
+    ty = null; dragging = false
+  }, { passive: true })
+  sheet.addEventListener('touchcancel', () => {
+    ty = null; dragging = false; panel.style.transition = ''; panel.style.transform = ''
+  }, { passive: true })
 
   closeBtn.addEventListener('click', () => close())
   $('#updatesBd', sheet).addEventListener('click', () => close())
@@ -603,40 +639,64 @@ function initDrawer() {
 }
 
 /* ---------- 设置面板：detent 交互 ---------- */
+const isNarrowSheet = () => matchMedia('(max-width: 640px), (max-height: 500px) and (max-width: 940px) and (pointer: coarse)').matches
+
 function initSettings() {
   const sheet = $('#settingsSheet'), bar = $('#sheetBar')
-  const scroll = $('#sheetScroll'), bd = $('#settingsBd')
+  const scroll = $('#sheetScroll'), bd = $('#settingsBd'), panel = $('#sheetPanel')
   if (!sheet || !bar) return
 
   const expand = () => sheet.classList.add('expanded')
   const collapse = () => sheet.classList.remove('expanded')
-  const open = () => { sheet.classList.add('show'); collapse(); syncSettingsUI(); syncOverlayLock() }
+  const open = () => { panel.style.transition = ''; panel.style.transform = ''; sheet.classList.add('show'); collapse(); syncSettingsUI(); syncOverlayLock() }
   const close = () => { sheet.classList.remove('show'); collapse(); syncOverlayLock() }
 
   $('#fabSettings')?.addEventListener('click', open)
   $('#btnCloseSettings')?.addEventListener('click', close)
   bd?.addEventListener('click', close)
 
-  // 点击标题栏切换短/长卡片（避开 × 按钮）
+  // 点击标题栏切换短/长卡片（避开 × 按钮）；手机上三行设置始终完整展开，不需要 detent
   bar.addEventListener('click', (e) => {
-    if (e.target.closest('#btnCloseSettings')) return
+    if (e.target.closest('#btnCloseSettings') || isNarrowSheet()) return
     sheet.classList.toggle('expanded')
   })
 
-  // 手势：上滑展开；在顶部下滑先收为短卡片，短卡片再下滑则关闭
-  let ty = null
+  // 手势：≤640px 整张卡片可跟手下拉关闭（原生的触感，不再只是松手后跳变）；
+  // 桌面端保留上滑展开、顶部下滑收为短卡片的两段 detent。
+  let ty = null, tx = 0, tt = 0, dragging = false
   sheet.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 1) ty = e.touches[0].clientY
+    if (e.touches.length !== 1 || e.target.closest('button, a, input, .pill, .switch')) { ty = null; return }
+    ty = e.touches[0].clientY; tx = e.touches[0].clientX; tt = Date.now(); dragging = false
   }, { passive: true })
+  sheet.addEventListener('touchmove', (e) => {
+    if (ty === null || !isNarrowSheet() || e.touches.length !== 1) return
+    const dx = e.touches[0].clientX - tx, dy = e.touches[0].clientY - ty
+    if (Math.abs(dx) > Math.abs(dy) * 1.3) { ty = null; return }
+    if (dy > 0 && scroll.scrollTop <= 1) {
+      dragging = true
+      panel.style.transition = 'none'
+      panel.style.transform = 'translateY(' + Math.min(dy, innerHeight * .7) + 'px)'
+      e.preventDefault()
+    }
+  }, { passive: false })
   sheet.addEventListener('touchend', (e) => {
     if (ty === null) return
     const dy = e.changedTouches[0].clientY - ty
-    if (dy < -42) expand()
+    if (isNarrowSheet()) {
+      if (dragging) {
+        panel.style.transition = ''
+        if (dy > 86 || dy / Math.max(1, Date.now() - tt) > .5) close()
+        panel.style.transform = ''
+      }
+    } else if (dy < -42) expand()
     else if (dy > 42) {
       if (sheet.classList.contains('expanded') && scroll.scrollTop <= 2) collapse()
       else if (!sheet.classList.contains('expanded')) close()
     }
-    ty = null
+    ty = null; dragging = false
+  }, { passive: true })
+  sheet.addEventListener('touchcancel', () => {
+    ty = null; dragging = false; panel.style.transition = ''; panel.style.transform = ''
   }, { passive: true })
 
   // 鼠标滚轮遵循网页惯例：下滚=看更多（展开），上滚=收起（长→短、短→关闭）
@@ -695,9 +755,13 @@ function initSettings() {
   })
 
   // 视口变化时重新定位主题滑块（按钮宽度可能改变；字号/宽度滑块的填充由 CSS 变量驱动，无需重算）
-  addEventListener('resize', rafThrottle(() => {
-    moveThumb('pillTheme', document.documentElement.dataset.theme || 'auto')
-  }))
+  // 字体换入、移动端地址栏伸缩也会改变按钮宽度——字体 ready 与 visualViewport 都补一次，
+  // 避免滑块停留在旧宽度上造成「选中的橙色块和文字错位」。
+  const rethumb = () => moveThumb('pillTheme', document.documentElement.dataset.theme || 'auto')
+  addEventListener('resize', rafThrottle(rethumb))
+  addEventListener('orientationchange', () => requestAnimationFrame(rethumb))
+  window.visualViewport?.addEventListener('resize', rafThrottle(rethumb))
+  if (document.fonts?.ready) document.fonts.ready.then(() => requestAnimationFrame(rethumb))
 }
 
 // 滑块平移到选中项：用选中按钮相对 group 的偏移定位
@@ -992,7 +1056,9 @@ function initHeroAnimation() {
     startX = e.touches[0].clientX; startY = e.touches[0].clientY; fired = false
   }, { passive: true })
   addEventListener('touchmove', (e) => {
-    if (!armed() || fired) return
+    // 触发视图切换后，同一次触摸的余下位移只吞掉，不让列表被残余滑动带离顶部
+    if (fired) { if (e.cancelable) e.preventDefault(); return }
+    if (!armed()) return
     const dx = e.touches[0].clientX - startX
     const dy = startY - e.touches[0].clientY
     if (Math.abs(dx) > Math.abs(dy) * 1.4) return
@@ -1337,15 +1403,19 @@ function initLiquidGlass() {
     ['liquidLensPanel', softMap, .06],
     ['liquidLensSm', roundMap, .24],
   ]
-  for (const [id, map, scale] of filters) {
+  // 手机端另建一套同贴图、低强度的滤镜。位移以元素的 objectBoundingBox 为单位，
+  // 同一 scale 在宽胶囊/分页卡上会被横向放大（例如 .14 × 130px ≈ 18px），
+  // 触屏上看起来像整块内容错位。Phone 版把强度降到 42%，仍保留边缘的细微弯折，
+  // 而中心清晰、高光与磨砂完全不变；后面的移动端媒体查询负责切换 --lg-refract。
+  for (const [id, map, scale] of filters) for (const [suffix, factor] of [['', 1], ['Phone', .42]]) {
     const filter = document.createElementNS(NS, 'filter')
-    for (const [k, v] of Object.entries({ id, x: '-15%', y: '-15%', width: '130%', height: '130%', filterUnits: 'objectBoundingBox', primitiveUnits: 'objectBoundingBox', 'color-interpolation-filters': 'sRGB' })) filter.setAttribute(k, v)
+    for (const [k, v] of Object.entries({ id: id + suffix, x: '-15%', y: '-15%', width: '130%', height: '130%', filterUnits: 'objectBoundingBox', primitiveUnits: 'objectBoundingBox', 'color-interpolation-filters': 'sRGB' })) filter.setAttribute(k, v)
     const img = document.createElementNS(NS, 'feImage')
     for (const [k, v] of Object.entries({ x: '0', y: '0', width: '1', height: '1', preserveAspectRatio: 'none', result: 'map' })) img.setAttribute(k, v)
     img.setAttribute('href', map)
     img.setAttributeNS(XLINK, 'xlink:href', map)
     const disp = document.createElementNS(NS, 'feDisplacementMap')
-    for (const [k, v] of Object.entries({ in: 'SourceGraphic', in2: 'map', scale: String(scale), xChannelSelector: 'R', yChannelSelector: 'G' })) disp.setAttribute(k, v)
+    for (const [k, v] of Object.entries({ in: 'SourceGraphic', in2: 'map', scale: String(+(scale * factor).toFixed(4)), xChannelSelector: 'R', yChannelSelector: 'G' })) disp.setAttribute(k, v)
     filter.append(img, disp)
     defs.appendChild(filter)
   }

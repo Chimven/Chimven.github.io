@@ -2668,6 +2668,29 @@ v0.3.0 Release 已由用户在网页发布（published_at 2026-12-04T18:34:35Z�
 
 ---
 
+## 2026-12-26
+
+### 00:25　手机端深度适配：首屏、触控与横屏
+
+#### 需求
+
+深度优化博客的手机网页，并消除按钮元素点按后的视觉偏移：首屏不要留下大片空白，设置与更新卡片要在手机上完整可读，复制 / 下载 / 分享 / 抽屉链接要更容易点中，关于页的链接卡不能挡住正文；竖屏之外，横屏手机也应该能用同一套交互。
+
+#### 实现
+
+- `src/assets/style.css`：把原手机规则扩展为 `@media (max-width: 640px), (max-height: 500px) and (max-width: 940px) and (pointer: coarse)`。首页标题上移到 14vh（84–126px）、`main` 的 padding-top 同步、列表上内距 8vh（56–76px）、顶栏渐变高度 22vh（132–210px），首篇紧接标题；所有 `.liquid*` 的 `--lg-refract` 在手机上改指新增的 `*Phone` 滤镜。设置卡片取消手机端 40vh detent，改 `height: auto` + `max-height: calc(100dvh - safe - 24px)`，三项完整可见并可内部滚动，关闭 / 选题胶囊 / 滑块均 ≥44px，开关 52×32 并用伪元素扩大点按面；手机隐藏 `.setting-row.desktop-only` 的正文宽度行。更新卡片 86dvh、首条正文可读；关于页 `.links` 移到 `.prose` 之后恢复静态流，链接按钮 ≥44px；文章分享 / 下载 / 代码复制 ≥44px，代码区 `pre` 顶部内边距同步加到 54px；抽屉标题、分组头和链接 ≥44px。触屏下用 `:hover:not(:active)` 清除点按后的悬停位移。
+- `src/assets/app.js`：`initLiquidGlass()` 以同一套 canvas 位移图生成 10 个 SVG 滤镜（桌面 5 个 + `Card/Pill/Wide/Panel/SmPhone` 5 个，`factor = .42`）；新增设置 / 更新面板的手机下拉手势：跟手、短拉回弹、长拉关闭，手机不切换 detent，点击标题栏也不再展开；`isNarrowSheet` 的媒体查询与 CSS 同步，横屏手机共用这套行为。修复上滑进入列表后残余 touchmove 把 `.page-scroll` 带下去的问题：`if (fired) { if (e.cancelable) e.preventDefault(); return }`。`UPDATE_INFO` 新增本条 2026-12-26 的站内更新。
+- 横屏补充：标题 38px，设置标题栏 60px、`.setting-row` 上下 padding 12px，844×390 下三行设置卡片高 347px 且不用滚动；同时沿用 Phone 滤镜与下拉关闭。
+
+#### 验证
+
+- `node --check src/assets/app.js`、`git diff --check`、`node tools/build.mjs` 均通过；最终 build ok 882.2 KB / 16 files：`assets/style.7ae63ef3971cfc86.css`、`assets/app.20575fb20a4c5f28.js`、`assets/fonts/NotoSerifSC.8441c0a03f9ad07c.woff2`。
+- 真实 Chrome CDP：`blog_liquid_qa.mjs` 82 passed / 0 failed（含 6 条更新条目及新首条）；`blog_navigation_qa.mjs` 65 / 0、`blog_back_prefs_qa.mjs` 53 / 0、`blog_reload_qa.mjs` 12 / 0、`blog_drawer_scrollbar_qa.mjs` 72 / 0，桌面端无回归。
+- 手机触摸实测（CDP `Input.dispatchTouchEvent`）：`mobile_gesture_qa.mjs` 在 390×844 与 320×568 各 30 / 0；新增 `mobile_landscape_qa.mjs` 844×390 为 38 / 0（上滑进入列表 scrollTop=0、设置三行完整、更新下拉跟手 / 回弹 / 关闭）；`mobile_post_qa.mjs` 在 390、320、844×390 各 18 / 0；`mobile_about_qa.mjs` 在 320、390 各 13 / 0；DPR3 的 390×844 为 16 / 0，截图确为 1170×2532。
+- 320 / 375 / 430 宽度矩阵在修复后首条 top 分别为 140 / 149 / 201，均不再被顶栏遮住；全套移动测试 0 runtime exception / console error。
+
+---
+
 ## 附：项目快照（早期记录）
 
 以下为早期项目概览，仅作历史留档，已不代表当前站点状态。

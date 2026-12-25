@@ -2348,3 +2348,24 @@ M.Chinven@outlook.com
 
 ### 验证
 - 源数据及 index/post/about 三页 HTML 均出现新标题；首页卡片、文章页标题同步更新。
+
+---
+
+## 2026-12-25 18:54 — 交换设置/更多按钮，按 Apple HIG 重做滚动边缘与液态玻璃
+
+### 需求
+- 「设置和更多这两个按钮位置换一下吧」：首页 / 文章页右上角两个按钮互换，关于页的首页按钮不受影响。
+- 「模糊的质感太差，去网上搜集一点 Apple 相关系统里面高斯模糊和液态玻璃的行业标准，按照标准继续优化」。查了 Apple HIG 的 Materials / Scroll edge effect 与 WWDC25「Meet Liquid Glass」，重点对准滚动边缘的软渐变、材质分层（高光 / 阴影 / 描边）和可读性。
+
+### 实现
+- 按钮交换：普通页 DOM 顺序改为 `fabMenu → fabMore → fabSettings`，即 More 在左、Settings 在右，Tab 顺序与视觉顺序一致；关于页保持 `fabMenu → fabSettings → fabAbout`。`#fabMore` 三点菜单 / 更新信息功能原样。
+- 首页列表滚动边缘：`.header-glass` 不再是一块 `blur(20px)` 加整体 mask 的一刀切，而是四个空 `<span>`，分别 `blur(24/14/6/2px)`，mask 分别在第 58/76/92/100% 渐隐，叠加成约 28px→0 的连续模糊梯度；高度由 `clamp(220px,40vh,720px)` 收到 `clamp(220px,36vh,440px)`。只做纯 blur，不叠玻璃底色或 brightness/saturate，避免空白背景出现色块。这解决了旧写法「同一层模糊整体减淡」留下的灰色重影。
+- 玻璃材质变量：`--glass-bg` 改成径向高光 + 低透明渐变；`--glass-shadow` 改成接触阴影 + 环境阴影；新增 `--glass-rim` 内高光 / 内暗边；`--card-filter` 由 `blur(12) saturate(180%) brightness(1.16)` 改为 `blur(18) saturate(145%) brightness(1.04) contrast(1.02)`，去掉过曝的白洗。More / 设置面板用 20px 模糊 + 同样高光阴影，链接条与文章顶栏用 16px。
+- `prefers-contrast: more` 时给玻璃实色底、高对比描边、关掉 blur / 扫光。**没有接** `prefers-reduced-transparency`：本机 `EnableTransparency=0`，Chrome 159 headless 默认就匹配 reduce，试装后整站玻璃全变成纯色（`.liquid` backdrop-filter 为 none），与本站的玻璃主体冲突；删除该分支，避免系统设置把整站视觉一刀切。
+- 更新信息 12-25 文案同步为渐进模糊 + 材质 + 按钮互换。
+
+### 验证
+- `node tools/build.mjs`：build ok 849.2 KB / 16 files，`style.d32299c16cbfb3dd.css`、`app.fafc981e26e24a41.js`。
+- `blog_more_simple_test.mjs`：ALL PASSED（桌面浅 / 深、320–1440 六个宽度；菜单 288px、5 条更新、滚到底、无 console error）。
+- `blog_fab_swap_test.mjs`：ALL PASSED（首页 / 文章页 More 在 Settings 左，Tab 顺序 More → Settings，About 页仍是 Settings 左 / About 右）。
+- 视觉 / 计算样式（Chrome 159 headless，1440×900、390×844）：默认态 header 四层 `blur(24/14/6/2px)` 均生效、`.liquid` 为 `blur(18px) saturate(145%) brightness(1.04) contrast(1.02)`；模拟 `prefers-contrast: more` 时实色 / 描边生效；滚动到第一篇文章 title 在 y≈189 时可见渐变虚化。浅色、深色、移动端截图均复查。

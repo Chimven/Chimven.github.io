@@ -37,23 +37,28 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
   --line: rgba(0, 0, 0, .09);
   --line-soft: rgba(0, 0, 0, .05);
 
-  /* 统一超透磨砂玻璃：所有卡片共用（约 90% 透明） */
-  --glass-bg: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,.05));
-  --glass-brd: rgba(255,255,255,.28);
-  --glass-shadow: 0 18px 50px rgba(84,64,42,.16);
-  --card-filter: blur(12px) saturate(180%) brightness(1.16);
+  /* 液态玻璃：径向高光 + 低透明度玻璃底，光学模糊/亮度调节与边缘内高光分层。
+     Apple HIG「regular」材质用模糊与亮度调节保可读性，不靠过曝提亮；
+     WWDC25 Liquid Glass 把 highlights、shadows、lensing 视作不同层。 */
+  --glass-bg:
+    radial-gradient(140% 110% at 18% 0%, rgba(255,255,255,.44), rgba(255,255,255,0) 56%),
+    linear-gradient(150deg, rgba(255,255,255,.22), rgba(255,255,255,.07));
+  --glass-brd: rgba(255,255,255,.50);
+  --glass-shadow: 0 1px 2px rgba(84,64,42,.08), 0 12px 32px rgba(84,64,42,.13);
+  --glass-rim: inset 0 1px 0 rgba(255,255,255,.62), inset 0 -1px 0 rgba(84,64,42,.05);
+  --card-filter: blur(18px) saturate(145%) brightness(1.04) contrast(1.02);
 
   /* 设置面板引用同一套玻璃变量 */
   --sheet-glass: var(--glass-bg);
   --sheet-brd: var(--glass-brd);
   --btn-glass: linear-gradient(135deg, rgba(255,255,255,.26), rgba(255,255,255,.09));
-  --sheet-bright: 1.16;   /* 轻微提亮即可，过大会把底层洗成纯白 */
+  --sheet-bright: 1.04;   /* 轻微提亮即可，过大会把底层洗成纯白 */
   /* 贴底链接卡片：比其他卡片更透、更亮 */
   --links-glass: linear-gradient(135deg, rgba(251,248,242,.26), rgba(251,248,242,.16));
-  --links-filter: blur(10px) saturate(155%) brightness(1.05);
+  --links-filter: blur(16px) saturate(140%) brightness(1.04);
   /* 文章页顶栏磨砂条：比链接玻璃更不透，保证滚动时正文不透进按钮行 */
   --bar-glass: linear-gradient(180deg, rgba(251,248,242,.92), rgba(251,248,242,.82));
-  --bar-filter: blur(14px) saturate(160%) brightness(1.12);
+  --bar-filter: blur(16px) saturate(140%) brightness(1.04);
   --bar-brd: rgba(84, 66, 48, .10);
 
   /* 全站衬线：拉丁 Anthropic Serif → Times New Roman，中文思源宋体 → 宋体 */
@@ -79,18 +84,21 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
     --accent: #E08A66;
     --line: rgba(255,255,255,.11);
     --line-soft: rgba(255,255,255,.055);
-    --glass-bg: linear-gradient(135deg, rgba(60,56,52,.16), rgba(40,37,34,.07));
-    --glass-brd: rgba(255,255,255,.10);
-    --glass-shadow: 0 18px 50px rgba(0,0,0,.30);
-    --card-filter: blur(12px) saturate(180%) brightness(1.10);
+    --glass-bg:
+      radial-gradient(140% 110% at 18% 0%, rgba(255,255,255,.10), rgba(255,255,255,0) 58%),
+      linear-gradient(150deg, rgba(255,255,255,.10), rgba(255,255,255,.035));
+    --glass-brd: rgba(255,255,255,.18);
+    --glass-shadow: 0 1px 2px rgba(0,0,0,.20), 0 12px 32px rgba(0,0,0,.26);
+    --glass-rim: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.18);
+    --card-filter: blur(18px) saturate(140%) brightness(1.04) contrast(1.02);
     --sheet-glass: var(--glass-bg);
     --sheet-brd: var(--glass-brd);
     --btn-glass: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05));
-    --sheet-bright: 1.10;
+    --sheet-bright: 1.04;
     --links-glass: linear-gradient(135deg, rgba(28,26,24,.26), rgba(28,26,24,.16));
-    --links-filter: blur(10px) saturate(155%) brightness(1.04);
+    --links-filter: blur(16px) saturate(140%) brightness(1.04);
     --bar-glass: linear-gradient(180deg, rgba(28,26,24,.90), rgba(28,26,24,.78));
-    --bar-filter: blur(14px) saturate(160%) brightness(1.10);
+    --bar-filter: blur(16px) saturate(140%) brightness(1.04);
     --bar-brd: rgba(255, 255, 255, .07);
   }
 }
@@ -104,18 +112,21 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
   --accent: #E08A66;
   --line: rgba(255,255,255,.11);
   --line-soft: rgba(255,255,255,.055);
-  --glass-bg: linear-gradient(135deg, rgba(60,56,52,.16), rgba(40,37,34,.07));
-  --glass-brd: rgba(255,255,255,.10);
-  --glass-shadow: 0 18px 50px rgba(0,0,0,.30);
-  --card-filter: blur(12px) saturate(180%) brightness(1.10);
+  --glass-bg:
+    radial-gradient(140% 110% at 18% 0%, rgba(255,255,255,.10), rgba(255,255,255,0) 58%),
+    linear-gradient(150deg, rgba(255,255,255,.10), rgba(255,255,255,.035));
+  --glass-brd: rgba(255,255,255,.18);
+  --glass-shadow: 0 1px 2px rgba(0,0,0,.20), 0 12px 32px rgba(0,0,0,.26);
+  --glass-rim: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.18);
+  --card-filter: blur(18px) saturate(140%) brightness(1.04) contrast(1.02);
   --sheet-glass: var(--glass-bg);
   --sheet-brd: var(--glass-brd);
   --btn-glass: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05));
-  --sheet-bright: 1.10;
+  --sheet-bright: 1.04;
   --links-glass: linear-gradient(135deg, rgba(28,26,24,.26), rgba(28,26,24,.16));
-  --links-filter: blur(10px) saturate(155%) brightness(1.04);
+  --links-filter: blur(16px) saturate(140%) brightness(1.04);
   --bar-glass: linear-gradient(180deg, rgba(28,26,24,.90), rgba(28,26,24,.78));
-    --bar-filter: blur(14px) saturate(160%) brightness(1.10);
+    --bar-filter: blur(16px) saturate(140%) brightness(1.04);
   --bar-brd: rgba(255, 255, 255, .07);
 }
 
@@ -214,7 +225,7 @@ body::before, body::after { content: none; }
   backdrop-filter: var(--card-filter);
   -webkit-backdrop-filter: var(--card-filter);
   border: 1px solid var(--glass-brd);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--glass-shadow), var(--glass-rim);
   overflow: hidden;
   isolation: isolate;
 }
@@ -275,9 +286,10 @@ body[data-page="home"].view-cover .fab:hover { transform: translateY(-12px) scal
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
 .fab-menu { left: var(--gutter); }
-.fab-settings { right: calc(var(--gutter) + 62px); }
+.fab-settings { right: var(--gutter); }
 .fab-about { right: var(--gutter); }
-.fab-more { right: var(--gutter); }
+.fab-more { right: calc(var(--gutter) + 62px); }
+body[data-page="about"] .fab-settings { right: calc(var(--gutter) + 62px); }
 
 /* ============ 更多：右上角的高斯模糊玻璃卡片 ============ */
 .more-layer {
@@ -300,10 +312,10 @@ body[data-page="home"].view-cover .fab:hover { transform: translateY(-12px) scal
   display: flex; flex-direction: column;
   border-radius: 28px;
   background: var(--sheet-glass);
-  -webkit-backdrop-filter: blur(20px) saturate(160%) brightness(var(--sheet-bright));
-  backdrop-filter: blur(20px) saturate(160%) brightness(var(--sheet-bright));
+  -webkit-backdrop-filter: blur(20px) saturate(145%) brightness(var(--sheet-bright));
+  backdrop-filter: blur(20px) saturate(145%) brightness(var(--sheet-bright));
   border: 1px solid var(--sheet-brd);
-  box-shadow: 0 18px 50px rgba(84,64,42,.18), inset 0 1px 0 rgba(255,255,255,.16);
+  box-shadow: 0 1px 2px rgba(84,64,42,.08), 0 18px 50px rgba(84,64,42,.16), var(--glass-rim);
   color: var(--text);
   opacity: 0; transform: translateY(-8px) scale(.96); transform-origin: top right;
   transition: opacity .2s ease, transform .28s cubic-bezier(.32,.72,0,1);
@@ -425,26 +437,46 @@ body[data-page="home"].view-list .wrap { max-width: var(--measure); }
 /* 标题独立在上，文章简录推到屏幕下半部 */
 body[data-page="home"].view-list .posts { max-width: none; margin: 0 auto; padding-top: clamp(180px, 42vh, 420px); }
 
-/* 首页列表态顶部玻璃蒙版：层级夹在文章列表(10)与博客名(30)之间。
-   固定定位让 article 简录从下方滚过时被高斯模糊，标题/按钮始终清晰；
-/* 首页列表态顶部玻璃蒙版：层级夹在文章列表(10)与博客名(30)之间。
-   固定定位让 article 简录从下方滚过时被高斯模糊，标题/按钮始终清晰；
-   绿框内（到 32.5vh）为绝对模糊区，32.5–40vh 是缩短后的柔和渐隐带；
-   只保留纯 blur，不叠 --glass-bg 或 brightness/saturate，避免空白背景上出现色块边界。 */
+/* 首页列表态的滚动边缘效果（Apple HIG scroll edge effect）。
+   层级夹在文章列表(10)与博客名(30)之间：标题/按钮始终清晰，列表文字从下方
+   向模糊区滚动时被渐进虚化，并在底端自然消隐。Apple 的 soft 样式要求
+   模糊强度从上到下递减，因此不再用「整块 20px 模糊 + 整体 fade」——
+   后者只是把同一层模糊整体减淡，会在渐隐带留下发灰的重影。
+   四层 backdrop-filter 分别覆盖不同纵深，各自用 mask 向下衰减；叠加后的
+   模糊半径从顶部约 28px 连续降到 0。只保留纯 blur，不叠玻璃底色或亮度滤镜。 */
 .header-glass {
   position: fixed; inset: 0 0 auto 0; z-index: 20;
-  height: clamp(220px, 40vh, 720px);
+  height: clamp(220px, 36vh, 440px);
   pointer-events: none;
   background: transparent;
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 32.5vh, rgba(0,0,0,.82) 35.5vh, rgba(0,0,0,.4) 38vh, transparent 40vh);
-  mask-image: linear-gradient(to bottom, #000 0, #000 32.5vh, rgba(0,0,0,.82) 35.5vh, rgba(0,0,0,.4) 38vh, transparent 40vh);
+  opacity: 0; visibility: hidden;
+  transition: opacity .5s ease, visibility 0s .5s;
+}
+.header-glass > span {
+  position: absolute; inset: 0;
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   -webkit-mask-composite: source-in; mask-composite: intersect;
-  opacity: 0; visibility: hidden;
-  transition: opacity .5s ease, visibility 0s .5s;
+}
+.header-glass > span:nth-child(1) {
+  -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 16%, transparent 58%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 16%, transparent 58%);
+}
+.header-glass > span:nth-child(2) {
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 6%, transparent 76%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 6%, transparent 76%);
+}
+.header-glass > span:nth-child(3) {
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 92%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 92%);
+}
+.header-glass > span:nth-child(4) {
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
 }
 body[data-page="home"].view-list .header-glass {
   opacity: 1; visibility: visible;
@@ -745,7 +777,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   padding: 9px 16px; border-radius: 999px;
   border: 1px solid var(--glass-brd); background: var(--glass-bg);
   backdrop-filter: var(--card-filter); -webkit-backdrop-filter: var(--card-filter);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--glass-shadow), var(--glass-rim);
   cursor: pointer; transition: .18s; flex: none; white-space: nowrap;
 }
 .share-btn:hover { color: var(--text); }
@@ -758,7 +790,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   border-radius: 50%;
   border: 1px solid var(--glass-brd); background: var(--glass-bg);
   backdrop-filter: var(--card-filter); -webkit-backdrop-filter: var(--card-filter);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--glass-shadow), var(--glass-rim);
   color: var(--text-soft);
   cursor: pointer; transition: .18s;
 }
@@ -806,7 +838,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   background: var(--links-glass);
   backdrop-filter: var(--links-filter); -webkit-backdrop-filter: var(--links-filter);
   border: 1px solid var(--glass-brd); border-radius: 15px;
-  padding: 5px 8px; box-shadow: var(--glass-shadow);
+  padding: 5px 8px; box-shadow: var(--glass-shadow), var(--glass-rim);
   max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center;
 }
 .link-btn {
@@ -924,12 +956,12 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   height: 40vh;                         /* 短卡片：视口高度 2/5 */
   display: flex; flex-direction: column;
   overflow: hidden;
-  /* 超透磨砂：约 90% 透明，去掉反色描边与内高光 */
+  /* 厚层玻璃：模糊更宽、阴影更稳，让面板文字在动态内容上保持清晰 */
   background: var(--sheet-glass);
-  backdrop-filter: blur(10px) saturate(150%) brightness(var(--sheet-bright));
-  -webkit-backdrop-filter: blur(10px) saturate(150%) brightness(var(--sheet-bright));
+  backdrop-filter: blur(20px) saturate(145%) brightness(var(--sheet-bright));
+  -webkit-backdrop-filter: blur(20px) saturate(145%) brightness(var(--sheet-bright));
   border: 1px solid var(--sheet-brd);
-  box-shadow: 0 18px 50px rgba(84,64,42,.16);
+  box-shadow: 0 1px 2px rgba(84,64,42,.08), 0 18px 50px rgba(84,64,42,.16), var(--glass-rim);
   transform: translateY(105%);                    /* 初始藏在屏幕下方 */
   transition: transform .44s cubic-bezier(.32,.72,0,1),
               height .42s cubic-bezier(.32,.72,0,1);
@@ -1170,4 +1202,20 @@ body[data-page="home"].warm .header-glass {
 }
 body[data-page="post"].warm .article-bar-bg {
   opacity: .004 !important; visibility: visible !important; transition: none !important;
+}
+
+/* ============ 可访问性降级：增强对比度 ============
+   Apple HIG：开启「增强对比度」时改成不透明表面 + 高对比描边，避免模糊和扫光影响辨认。
+   不接 prefers-reduced-transparency：Windows 的「透明效果」关闭时 Chrome 会把它报成 reduce，
+   会把全站玻璃一刀切成纯色；本机正处在该状态，不能因此丢掉设计主体。 */
+@media (prefers-contrast: more) {
+  .liquid, .share-btn, .dl-btn, .links, .article-bar-bg, .code-copy {
+    background: var(--bg) !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  .liquid, .share-btn, .dl-btn, .links, .article-bar-bg, .code-copy { border-color: var(--text) !important; }
+  .liquid::before { display: none; }
+  .header-glass > span { display: none; }
+  .header-glass { background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 70%, transparent 100%) !important; }
+  .more-bd, .sheet-bd { background: rgba(0,0,0,.40); }
 }

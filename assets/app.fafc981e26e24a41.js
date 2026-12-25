@@ -213,7 +213,7 @@ const ICONS = {
 }
 
 function buildChrome() {
-  // 悬浮按钮：左上集合 / 右上设置 / 右上更多（关于页保留回首页的小房子）
+  // 悬浮按钮：左上集合 / 右上更多在左、设置在右（关于页保留设置 + 回首页的小房子）
   // 文章页：左上角换成「返回集合页」的 < 形箭头（与关于页返回首页同构）；其它页仍是集合三横
   const onPost = document.body.dataset.page === 'post'
   const menu = document.createElement(onPost ? 'a' : 'button')
@@ -239,7 +239,9 @@ function buildChrome() {
     corner.setAttribute('aria-expanded', 'false')
     corner.innerHTML = ICONS.more
   }
-  document.body.append(menu, settings, corner)
+  // 视觉顺序与 Tab 顺序一致：普通页 更多 → 设置；关于页仍是 设置 → 首页
+  if (onAbout) document.body.append(menu, settings, corner)
+  else document.body.append(menu, corner, settings)
   if (!onAbout) buildMoreMenu(corner)
 
   // 集合抽屉
@@ -321,7 +323,7 @@ function buildChrome() {
 
 /* ---------- 更多：右上角的玻璃卡片 ---------- */
 const UPDATE_INFO = [
-  { date: '2026-12-25', text: '首页标题区的全宽高斯模糊玻璃蒙版已完成，并优化其范围、颜色与边缘；右上角「更多」改为简洁的三点菜单，内含关于页与更新信息。' },
+  { date: '2026-12-25', text: '首页列表顶部改为四层渐进模糊的滚动边缘；按 Apple HIG 重做玻璃高光、内描边与阴影，并在增强对比度模式下自动降级为实色。右上角「更多」与设置按钮交换，成为简洁的三点菜单，内含关于页与更新信息。' },
   { date: '2026-12-22', text: '置顶相簿入口，发布《「Chimven 的相簿」上线公告》，并将标题改为全称。' },
   { date: '2026-12-21', text: '补齐手机端 favicon、apple-touch-icon 与 Web App Manifest。' },
   { date: '2026-12-20', text: '集合页时间目录改为年 / 月两级展开，修正日期排序；优化标签对齐、月份缩进与竖排诗笺。' },

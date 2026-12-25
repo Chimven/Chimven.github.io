@@ -245,22 +245,22 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
    scrollbar-width:thin 和 ::-webkit-scrollbar 自绘，Chromium 就按「原生细条」
    补画两端 ▲▼ 按钮（display:none 也压不住）；只留 webkit 自绘则完全无按钮
    （同页 A 例）。故 Chromium/Safari 走纯 webkit 轨，Firefox 走标准属性轨。 */
-.ff .page-scroll, .ff .sheet-scroll, .ff .drawer, .ff .prose .code-block pre {
+.ff .page-scroll, .ff .sheet-scroll, .ff .drawer-scroll, .ff .prose .code-block pre {
   scrollbar-width: thin;
   scrollbar-color: var(--sb-thumb) transparent;   /* 滑块淡橙、轨道全透明 */
 }
 /* Chromium/Safari：自绘 6px 细滚动条，末端无方向箭头（只对元素级容器生效） */
 .page-scroll::-webkit-scrollbar, .sheet-scroll::-webkit-scrollbar,
-.drawer::-webkit-scrollbar, .prose .code-block pre::-webkit-scrollbar { width: 6px; height: 6px; }
+.drawer-scroll::-webkit-scrollbar, .prose .code-block pre::-webkit-scrollbar { width: 6px; height: 6px; }
 .page-scroll::-webkit-scrollbar-track, .sheet-scroll::-webkit-scrollbar-track,
-.drawer::-webkit-scrollbar-track, .prose .code-block pre::-webkit-scrollbar-track { background: transparent; }
+.drawer-scroll::-webkit-scrollbar-track, .prose .code-block pre::-webkit-scrollbar-track { background: transparent; }
 .page-scroll::-webkit-scrollbar-thumb, .sheet-scroll::-webkit-scrollbar-thumb,
-.drawer::-webkit-scrollbar-thumb, .prose .code-block pre::-webkit-scrollbar-thumb {
+.drawer-scroll::-webkit-scrollbar-thumb, .prose .code-block pre::-webkit-scrollbar-thumb {
   background: var(--sb-thumb); border-radius: 3px;
 }
 /* 两端方向箭头（▲▼）显式移除：display:none + 零尺寸双保险（元素级生效） */
 .page-scroll::-webkit-scrollbar-button, .sheet-scroll::-webkit-scrollbar-button,
-.drawer::-webkit-scrollbar-button, .prose .code-block pre::-webkit-scrollbar-button,
+.drawer-scroll::-webkit-scrollbar-button, .prose .code-block pre::-webkit-scrollbar-button,
 .page-scroll::-webkit-scrollbar-button:vertical:start:decrement,
 .page-scroll::-webkit-scrollbar-button:vertical:end:increment,
 .page-scroll::-webkit-scrollbar-button:horizontal:start:decrement,
@@ -268,7 +268,7 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
   display: none; width: 0; height: 0;
 }
 .page-scroll::-webkit-scrollbar-corner, .sheet-scroll::-webkit-scrollbar-corner,
-.drawer::-webkit-scrollbar-corner, .prose .code-block pre::-webkit-scrollbar-corner { background: transparent; }
+.drawer-scroll::-webkit-scrollbar-corner, .prose .code-block pre::-webkit-scrollbar-corner { background: transparent; }
 /* 封面态 / 面板抽屉弹出：锁定页面滚动（滚动容器是 .page-scroll） */
 body.view-cover .page-scroll { overflow: hidden; }
 html.overlay-open .page-scroll { overflow: hidden; }
@@ -948,12 +948,16 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   transform: translateX(-102%);
   visibility: hidden;   /* 收起态完全不绘制，移出屏幕的面板不吃合成/模糊开销 */
   transition: transform .42s cubic-bezier(.32,.72,0,1), box-shadow .42s, visibility 0s .42s;
-  overflow-y: auto; -webkit-overflow-scrolling: touch;
-  padding: calc(var(--safe-t) + 30px) 24px calc(var(--safe-b) + 40px);
+  overflow: hidden;     /* 外层负责圆角裁切；滚动交给内部的 .drawer-scroll */
 }
 .drawer.show {
   transform: none; box-shadow: var(--lg-shadow-panel), inset 0 1px 0 var(--lg-edge-hi), inset 0 -1px 0 var(--lg-edge-lo); visibility: visible;
   transition: transform .42s cubic-bezier(.32,.72,0,1), box-shadow .42s, visibility 0s 0s;
+}
+.drawer-scroll {
+  height: 100%; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(var(--safe-t) + 30px) 24px calc(var(--safe-b) + 40px);
 }
 .drawer-title {
   display: inline-block;
@@ -1234,7 +1238,7 @@ body.motion-off *, body.motion-off *::before, body.motion-off *::after {
   .avatar { width: 80px; height: 80px; }
   .links { gap: 5px; padding: 5px 7px; }
   .link-btn { font-size: 12px; padding: 6px 10px; }
-  .drawer { padding-left: 20px; padding-right: 20px; }
+  .drawer-scroll { padding-left: 20px; padding-right: 20px; }
   .sheet-panel { margin: 0 10px calc(var(--safe-b) + 10px); }
 }
 @media (min-width: 768px) {

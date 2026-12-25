@@ -2461,3 +2461,25 @@ M.Chinven@outlook.com
 - 真实 Chrome CDP：`blog_navigation_qa.mjs` 65 passed / 0 failed，bfcache 路径下首页列表 → 文章 → 浏览器后退恢复列表、scroll 357 与遮罩隐藏；文章前进 / 后退、关于页后退、直接打开文章的兜底、合成 pageshow/pagehide 均通过，0 runtime exception / console error。
 - 禁用缓存 / 禁用 bfcache 的 `blog_navigation_qa_nostore.mjs` 65 passed / 0 failed；强制整页重载的 `blog_reload_qa.mjs` 12 passed / 0 failed（回列表状态、scrollTop 357、遮罩 hidden）。截图确认后退后为正常文章列表而非米白遮罩。
 - 回归 `blog_liquid_qa.mjs` 81 passed / 0 failed（更新面板 8 条与首条文案同步）；未出现 Liquid Glass、菜单、复制按钮或布局回归。
+
+---
+
+## 2026-12-25 21:05 — 修复集合抽屉滚动条穿出圆角
+
+### 需求
+
+用户指出集合抽屉展开筛选组后，右上角的橙色滚动条越过了玻璃面板的圆角轮廓（附截图）。希望滚动条不穿模，同时保留抽屉滚动、筛选展开与关闭后重开这些交互。
+
+### 实现
+
+- 原因：`.drawer` 既是圆角玻璃外壳又是滚动容器；Chromium 的自定义滚动条不按父级 border-radius 裁剪，`overflow-y:auto` 会把滚动条画在圆角轮廓外。
+- `src/assets/app.js`：在 `drawer.innerHTML` 内新增 `.drawer-scroll#drawerScroll`，包裹标题与时间 / 标签 / 工具三组；外层 `#drawer` 仍是 `.drawer.liquid.liquid-panel`，现有节点与事件绑定不变。
+- `src/assets/style.css`：`.drawer` 改为 `overflow:hidden`，内部 `.drawer-scroll` 以 height:100% 接管 `overflow-y:auto` 与触摸惯性（`overscroll-behavior:contain`）；WebKit / Firefox 滚动条选择器从 `.drawer` 移到 `.drawer-scroll`，滚动区域内边距与 ≤480px 的左右 20px 一起迁移。滚动条成为外壳的子元素，终于会被外壳圆角裁切。
+- `UPDATE_INFO` 新增首条「抽屉滚动条不再穿出圆角」（共 9 条）。
+
+### 验证
+
+- `node tools/build.mjs`：build ok 873.8 KB / 16 files；新产物 `assets/style.a3688c460b6f8c57.css`、`assets/app.1a9a6674c88661e0.js`、`assets/fonts/NotoSerifSC.e8d35ea73bdeb20a.woff2`（新增文案带来字体子集变更）；`AnthropicSerif.8f04da9d6feccbd0.woff2` 未变。`node --check src/assets/app.js`、`git diff --check` 通过。
+- `blog_drawer_scrollbar_qa.mjs`：72 passed / 0 failed，覆盖 320×568 浅、390×844 浅 / 深、430×833 浅、1440×900 浅 / 深。六种组合展开全部筛选组后，外层 `overflow:hidden`、内部 `overflow-y:auto` 且 gutter=6px（自定义滚动条生效），滚动区域 x=1、y=1 与壳的 1px 边框内缘对齐；真实 mouseWheel 只滚抽屉内部，滚到最底、关闭后释放遮罩锁、重开保持 scrollTop 均通过，0 runtime error。
+- 放大截图（顶部 84×90 区域）复核浅 / 深色的右上圆角：橙色滑块在圆角弧线内被裁净，不再越出玻璃壳。
+- 回归 `blog_liquid_qa.mjs`：81 passed / 0 failed（更新面板改为 9 条并同步首条文案）；液态玻璃、设置 / 更多 / 更新面板、复制按钮与文章页未回归。

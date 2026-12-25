@@ -250,6 +250,7 @@ function buildChrome() {
   const drawer = document.createElement('aside')
   drawer.className = 'drawer liquid liquid-panel'; drawer.id = 'drawer'
   drawer.innerHTML = `
+    <div class="drawer-scroll" id="drawerScroll">
     <a class="drawer-title" id="drawerTitle" href="index.html">Chimven的博客</a>
     <section class="drawer-sec">
       <h4>时间</h4>
@@ -261,7 +262,8 @@ function buildChrome() {
     </section>
     <section class="drawer-sec">
       <div id="drawerByTool"></div>
-    </section>`
+    </section>
+    </div>`
   document.body.append(bd, drawer)
 
   // 设置面板（短卡片 → 长卡片）
@@ -323,6 +325,7 @@ function buildChrome() {
 
 /* ---------- 更多：右上角的玻璃卡片 ---------- */
 const UPDATE_INFO = [
+  { date: '2026-12-25', title: '抽屉滚动条不再穿出圆角', text: '展开多组集合筛选时，滚动条现在严格留在玻璃面板的圆角以内；滚动、展开筛选与关闭后重开保持位置均照常。' },
   { date: '2026-12-25', title: '浏览器后退恢复上一页与阅读位置', text: '修复从浏览器缓存恢复页面时被过渡遮罩盖住、只剩米白底的问题；现在从文章、列表或关于页后退会回到真正的上一页，并保留首页的列表视图和滚动位置。文章左上角的返回键也优先返回上一页，没有站内历史时才回到文章列表。' },
   { date: '2026-12-25', title: '按钮与弹窗改用折射液态玻璃', text: '全站的按钮、胶囊、更多菜单、设置 / 更新卡片与集合抽屉，都换成了低不透明度的液态玻璃：边缘轻轻弯折背后的内容，配以细亮高光和柔和阴影，文字与图标保持清晰。浏览器不支持时自动退回磨砂。' },
   { date: '2026-12-25', title: '更新信息改为独立卡片', text: '点击「更多 → 更新信息」后，以与设置同款的独立卡片展示：日期、标题、正文分层，首条带「最新」标记，可滚动查看全部。' },

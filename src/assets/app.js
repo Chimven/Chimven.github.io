@@ -218,7 +218,7 @@ function buildChrome() {
   const onPost = document.body.dataset.page === 'post'
   const menu = document.createElement(onPost ? 'a' : 'button')
   menu.className = 'fab fab-menu liquid'; menu.id = 'fabMenu'
-  if (onPost) { menu.href = 'index.html'; menu.setAttribute('aria-label', '返回集合页'); menu.innerHTML = ICONS.back }
+  if (onPost) { menu.href = 'index.html?view=list'; menu.setAttribute('data-back', ''); menu.setAttribute('aria-label', '返回上一页'); menu.innerHTML = ICONS.back }
   else { menu.setAttribute('aria-label', '集合'); menu.innerHTML = ICONS.menu }
   const settings = document.createElement('button')
   settings.className = 'fab fab-settings liquid'; settings.id = 'fabSettings'
@@ -323,6 +323,7 @@ function buildChrome() {
 
 /* ---------- 更多：右上角的玻璃卡片 ---------- */
 const UPDATE_INFO = [
+  { date: '2026-12-25', title: '浏览器后退恢复上一页与阅读位置', text: '修复从浏览器缓存恢复页面时被过渡遮罩盖住、只剩米白底的问题；现在从文章、列表或关于页后退会回到真正的上一页，并保留首页的列表视图和滚动位置。文章左上角的返回键也优先返回上一页，没有站内历史时才回到文章列表。' },
   { date: '2026-12-25', title: '按钮与弹窗改用折射液态玻璃', text: '全站的按钮、胶囊、更多菜单、设置 / 更新卡片与集合抽屉，都换成了低不透明度的液态玻璃：边缘轻轻弯折背后的内容，配以细亮高光和柔和阴影，文字与图标保持清晰。浏览器不支持时自动退回磨砂。' },
   { date: '2026-12-25', title: '更新信息改为独立卡片', text: '点击「更多 → 更新信息」后，以与设置同款的独立卡片展示：日期、标题、正文分层，首条带「最新」标记，可滚动查看全部。' },
   { date: '2026-12-25', title: '渐进模糊、玻璃与更多菜单', text: '首页列表顶部改为四层渐进模糊的滚动边缘；按 Apple HIG 重做玻璃高光、内描边与阴影，并在增强对比度模式下自动降级为实色。右上角「更多」与设置按钮交换，成为简洁的三点菜单，更多卡片收窄至约三枚按钮宽，更新信息图标改为小写 i。' },
@@ -767,7 +768,7 @@ function renderPost(data) {
   const prev = chrono[ci - 1], next = chrono[ci + 1]
   root.innerHTML = `
     <header class="article-head fade-in">
-      <a class="title-link" href="index.html" aria-label="返回文章列表"><h1>${esc(post.title)}</h1></a>
+      <a class="title-link" href="index.html?view=list" data-back aria-label="返回上一页"><h1>${esc(post.title)}</h1></a>
       <div class="article-meta"><span>${fmtDate(post.date)}</span></div>
     </header>
     <article class="prose fade-in" style="animation-delay:.05s">${mdToHtml(post.content)}</article>
@@ -946,6 +947,7 @@ function initHeroAnimation() {
     document.body.classList.remove('view-cover')
     document.body.classList.add('view-list')
     ps()?.scrollTo({ top: 0, behavior: 'auto' })
+    patchNavState({ view: 'list', scroll: 0 })
     setTimeout(() => { lock = false }, 750)
   }
   // 文章简录 → 封面：仅在列表顶部时；切回视图类并锁滚动
@@ -957,6 +959,7 @@ function initHeroAnimation() {
     document.body.classList.remove('view-list')
     document.body.classList.add('view-cover')
     ps()?.scrollTo({ top: 0, behavior: 'auto' })
+    patchNavState({ view: 'cover', scroll: 0 })
     // 下一帧移除 snap-back，恢复 main 的过渡以备下次淡入
     requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('snap-back')))
     setTimeout(() => { lock = false }, 750)
@@ -993,6 +996,65 @@ function initHeroAnimation() {
   }
 }
 
+/* ---------- 浏览历史：重建首页视图与滚动位置 ----------
+   .page-scroll 是独立滚动宿主，整页恢复时浏览器不会替它还原位置；首页的封面 /
+   列表还共用同一个 URL。把视图与滚动位置写进当前历史条目的 state（replaceState
+   不新增历史），后退与刷新时先读 state 再渲染，避免落回封面顶部。 */
+const NAV_KEY = '__blogNav'
+
+function readNavState() {
+  try {
+    const s = history.state
+    const n = s && typeof s === 'object' ? s[NAV_KEY] : null
+    return n && typeof n === 'object' ? n : null
+  } catch (e) { return null }
+}
+
+function patchNavState(patch) {
+  try {
+    const cur = history.state
+    const base = cur && typeof cur === 'object' && !Array.isArray(cur) ? { ...cur } : {}
+    const prev = base[NAV_KEY] && typeof base[NAV_KEY] === 'object' ? base[NAV_KEY] : {}
+    base[NAV_KEY] = { ...prev, ...patch }
+    history.replaceState(base, '', location.href)
+  } catch (e) {}
+}
+
+// 有站内上一页才用 history.back()；外站直接进来或新标签打开时，绝不把访客带出站。
+function canGoBackInside() {
+  if (history.length < 2 || !document.referrer) return false
+  try { return new URL(document.referrer).origin === location.origin } catch (e) { return false }
+}
+
+function getPageScroller() {
+  return document.querySelector('.page-scroll')
+}
+
+function initHistoryScroll() {
+  const el = getPageScroller()
+  if (!el) return
+  const state = readNavState()
+  // 只在数据渲染完成后恢复，否则骨架屏太矮会把位置截成 0
+  if (state && Number.isFinite(state.scroll) && state.scroll > 0) el.scrollTop = state.scroll
+  let raf = 0
+  el.addEventListener('scroll', () => {
+    if (raf) return
+    raf = requestAnimationFrame(() => {
+      raf = 0
+      patchNavState({ scroll: Math.round(el.scrollTop) })
+    })
+  }, { passive: true })
+  addEventListener('pagehide', () => {
+    if (raf) { cancelAnimationFrame(raf); raf = 0 }
+    patchNavState({ scroll: Math.round(el.scrollTop) })
+  })
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return
+    const s = readNavState()
+    if (s && Number.isFinite(s.scroll)) el.scrollTop = s.scroll
+  })
+}
+
 /* ---------- 页面切换转场：遮罩淡入 → 跳转 → 新页淡出 ---------- */
 function initPageTransitions() {
   const veil = document.createElement('div')
@@ -1000,12 +1062,32 @@ function initPageTransitions() {
   veil.id = 'pageVeil'
   document.body.appendChild(veil)
 
-  // 入场：双 rAF 确保初始不透明先绘制，再淡出
-  requestAnimationFrame(() => requestAnimationFrame(() => veil.classList.add('hidden')))
+  let navTimer = 0
+  let navigating = false
+  const revealVeil = () => veil.classList.remove('hidden')
+  const hideVeil = () => veil.classList.add('hidden')
 
-  // 浏览器后退从 bfcache 恢复时，清掉覆盖态让遮罩退场
+  // 入场：双 rAF 确保初始不透明先绘制，再淡出
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!navigating) hideVeil()
+  }))
+
+  // 浏览器后退可能是整页重载，也可能直接恢复冻结的旧页（bfcache）：后者不会再跑
+  // 上面的入场 rAF，所以必须在恢复时显式加回 hidden。之前误写成 remove，正好把
+  // 整页盖成纯 --bg，表现为卡死在米白界面。
   addEventListener('pageshow', (e) => {
-    if (e.persisted) veil.classList.remove('hidden')
+    if (!e.persisted) return
+    navigating = false
+    if (navTimer) { clearTimeout(navTimer); navTimer = 0 }
+    hideVeil()
+  })
+
+  // 离开时取消未触发的跳转并藏好遮罩，避免 bfcache 冻结一个盖着遮罩、
+  // 恢复后还会被旧计时器突然带走的页面。
+  addEventListener('pagehide', () => {
+    if (navTimer) { clearTimeout(navTimer); navTimer = 0 }
+    navigating = false
+    hideVeil()
   })
 
   // 拦截站内页面链接：淡入遮罩后再跳转
@@ -1018,10 +1100,19 @@ function initPageTransitions() {
     if (url.origin !== location.origin || !/\.html$/.test(url.pathname)) return
     // 同页锚点不拦截
     if (url.pathname === location.pathname && url.search === location.search && url.hash) return
+    if (navigating) { e.preventDefault(); return }
 
+    // data-back：站内返回箭头优先回到真正的上一页（文章 → 上一篇文章、列表 → 原文章）；
+    // 直接打开、没有站内上一页的，才正常走 href 里的文章列表兜底。
+    const goBack = a.hasAttribute('data-back') && canGoBackInside()
     e.preventDefault()
-    veil.classList.remove('hidden')   // 淡入盖住旧页
-    setTimeout(() => { location.href = url.href }, 320)
+    navigating = true
+    revealVeil()   // 淡入盖住旧页
+    navTimer = setTimeout(() => {
+      navTimer = 0
+      if (goBack) history.back()
+      else location.href = url.href
+    }, 320)
   })
 }
 
@@ -1261,6 +1352,23 @@ function initLiquidGlass() {
 
 async function boot() {
   const page = document.body.dataset.page
+  // 后退 / 刷新回到列表条目时，要在首帧直接就位，不能先闪回封面
+  const fromQuery = page === 'home' && new URLSearchParams(location.search).get('view') === 'list'
+  const nav = readNavState()
+  const homeList = page === 'home' && (nav?.view === 'list' || fromQuery)
+  if (homeList) {
+    document.body.classList.remove('view-cover')
+    document.body.classList.add('view-list')
+  }
+  if (fromQuery) {
+    // 兜底链接的 ?view=list 只负责把列表态带进来，随后还原成干净地址
+    const q = new URLSearchParams(location.search)
+    q.delete('view')
+    const qs = q.toString()
+    try { history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : '') + location.hash) } catch (e) {}
+  }
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual' } catch (e) {}
+  patchNavState(page === 'home' ? { page, view: homeList ? 'list' : 'cover' } : { page })
   initPrefs()
   initLiquidGlass()
   initPageTransitions()
@@ -1282,6 +1390,8 @@ async function boot() {
 
     if (page === 'home') { initGreeting(); initHeroAnimation() }
     else if (page === 'post') initArticleDock()
+    if (page === 'home') patchNavState({ view: document.body.classList.contains('view-list') ? 'list' : 'cover' })
+    initHistoryScroll()
     warmGlassLayers()
   } catch (e) {
     const box = $('#posts') || $('#article') || $('#about')

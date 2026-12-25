@@ -2439,3 +2439,25 @@ M.Chinven@outlook.com
 - `blog_liquid_qa.mjs`：81 passed / 0 failed。真实 CDP 输入：首页用 mouseWheel 从封面进入列表（封面态 FAB 按设计隐藏），再用鼠标指针与键盘操作；覆盖 1440×900 浅 / 深色、390×844 与 320×568 窄屏、about 与带代码块的文章页。检查五个 SVG filter 和 PNG 位移图、各液态类的 lens / 模糊、设置 / 更多 / 更新 / 抽屉真实打开与关闭、点背景与 Esc、更新面板焦点笼与滚到最后一条、更新文案、无横向溢出、无 runtime exception / console error。
 - 回退与偏好：去掉 `liquid-ok` 后 FAB 自动退回 `blur(14px)`、加回后恢复 lens；`prefers-contrast: more` 的实底 / 无 blur / 无镜环通过；`prefers-reduced-motion: reduce` 的过渡耗时与无位移通过。复制按钮用真实点击后显示 done 与「已复制」。
 - 截图复核：桌面浅 / 深色、390 / 320 的设置、更新、抽屉与桌面 more / about / post；条纹与去模糊隔离测试确认边缘确有位移弯折、中心不弯，正常模糊与 tint 下文字 / 图标对比清晰。
+
+---
+
+## 2026-12-25 20:14 — 修复浏览器后退白屏并恢复上一页与阅读位置
+
+### 需求
+
+点击浏览器返回箭头时不能卡在纯米白界面，应当回到来时的上一页（文章、关于页或首页列表），并尽可能恢复当时的阅读位置，而不是一律回首屏。
+
+### 实现
+
+- 首页把 `view: list | cover`、列表 `scroll` 与文章页的阅读位置写入 `history.state`（使用 replaceState，不污染返回栈）；新增 `readNavState` / `patchNavState` / `canGoBackInside`，滚动时节流写入、`pagehide` 时保存，`pageshow` 与整页重载后均恢复文章列表或滚动位置。
+- 重写页面过渡：`pageshow.persisted`（bfcache 命中）、离开后重新载入时立即清除米白遮罩 `#veil` 并复位 `navigating` / 定时器；`pagehide` 时取消尚在等待的跳转并隐藏遮罩。点击导航若已在跳转中不会重复触发；初始化首页视图时同步 `history.scrollRestoration = 'manual'`，并兼容旧的 `?view=list` 链接。
+- 文章页的菜单返回按钮与标题返回链接改为「回上一页」：同源且存在站内历史时调用 `history.back()` 回到真实上一页；直接打开文章、没有站内上一页时才兜底回到首页列表。首页切换列表 / 封面同步写入 state。
+- `UPDATE_INFO` 新增首条「浏览器后退恢复上一页与阅读位置」（共 8 条）。
+
+### 验证
+
+- `node tools/build.mjs`：build ok 873.1 KB / 16 files；新产物 `assets/style.dbad4e89bb6a8b17.css`、`assets/app.d5b5b1a27761860e.js`、`assets/fonts/NotoSerifSC.f91c9cdc0d71a9c2.woff2`；`node --check src/assets/app.js` 通过。
+- 真实 Chrome CDP：`blog_navigation_qa.mjs` 65 passed / 0 failed，bfcache 路径下首页列表 → 文章 → 浏览器后退恢复列表、scroll 357 与遮罩隐藏；文章前进 / 后退、关于页后退、直接打开文章的兜底、合成 pageshow/pagehide 均通过，0 runtime exception / console error。
+- 禁用缓存 / 禁用 bfcache 的 `blog_navigation_qa_nostore.mjs` 65 passed / 0 failed；强制整页重载的 `blog_reload_qa.mjs` 12 passed / 0 failed（回列表状态、scrollTop 357、遮罩 hidden）。截图确认后退后为正常文章列表而非米白遮罩。
+- 回归 `blog_liquid_qa.mjs` 81 passed / 0 failed（更新面板 8 条与首条文案同步）；未出现 Liquid Glass、菜单、复制按钮或布局回归。

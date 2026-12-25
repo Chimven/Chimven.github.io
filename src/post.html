@@ -33,8 +33,8 @@
 <!-- 顶栏：磨砂玻璃 + 共享标题/日期；下滑后标题与时间沿路径移到左侧集合按钮右边 -->
 <div class="article-bar" id="articleBar">
   <div class="article-bar-bg"></div>
-  <!-- 停靠后：时间在标题下方；点击标题或时间返回上一级（文章列表） -->
-  <a class="article-bar-x" id="barX" href="index.html" aria-label="返回文章列表">
+  <!-- 停靠后：时间在标题下方；点击标题或时间返回上一页，无站内历史时回文章列表 -->
+  <a class="article-bar-x" id="barX" href="index.html?view=list" data-back aria-label="返回上一页">
     <span class="bar-title" id="barTitle" aria-hidden="true"></span>
     <span class="bar-date" id="barDate" aria-hidden="true"></span>
   </a>

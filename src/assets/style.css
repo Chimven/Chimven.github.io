@@ -357,14 +357,14 @@ body[data-page="home"].view-list .posts { max-width: none; margin: 0 auto; paddi
 /* 首页列表态顶部玻璃蒙版：层级夹在文章列表(10)与博客名(30)之间。
    固定定位让 article 简录从下方滚过时被高斯模糊，标题/按钮始终清晰；
    绿框内（到 32.5vh）为绝对模糊区，32.5–40vh 是缩短后的柔和渐隐带；
-   纵向+横向 mask 相交，底边与两侧渐隐，不出现一条硬玻璃边。 */
+   只保留纯 blur，不叠 --glass-bg 或 brightness/saturate，避免空白背景上出现色块边界。 */
 .header-glass {
   position: fixed; inset: 0 0 auto 0; z-index: 20;
   height: clamp(220px, 40vh, 720px);
   pointer-events: none;
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(155%) brightness(1.04);
-  backdrop-filter: blur(20px) saturate(155%) brightness(1.04);
+  background: transparent;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   -webkit-mask-image:
     linear-gradient(to bottom, #000 0, #000 32.5vh, rgba(0,0,0,.82) 35.5vh, rgba(0,0,0,.4) 38vh, transparent 40vh),
     linear-gradient(to right, transparent 0, #000 min(48px, 7vw), #000 calc(100% - min(48px, 7vw)), transparent 100%);

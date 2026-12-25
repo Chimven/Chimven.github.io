@@ -365,12 +365,8 @@ body[data-page="home"].view-list .posts { max-width: none; margin: 0 auto; paddi
   background: transparent;
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
-  -webkit-mask-image:
-    linear-gradient(to bottom, #000 0, #000 32.5vh, rgba(0,0,0,.82) 35.5vh, rgba(0,0,0,.4) 38vh, transparent 40vh),
-    linear-gradient(to right, transparent 0, #000 min(48px, 7vw), #000 calc(100% - min(48px, 7vw)), transparent 100%);
-  mask-image:
-    linear-gradient(to bottom, #000 0, #000 32.5vh, rgba(0,0,0,.82) 35.5vh, rgba(0,0,0,.4) 38vh, transparent 40vh),
-    linear-gradient(to right, transparent 0, #000 min(48px, 7vw), #000 calc(100% - min(48px, 7vw)), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 32.5vh, rgba(0,0,0,.82) 35.5vh, rgba(0,0,0,.4) 38vh, transparent 40vh);
+  mask-image: linear-gradient(to bottom, #000 0, #000 32.5vh, rgba(0,0,0,.82) 35.5vh, rgba(0,0,0,.4) 38vh, transparent 40vh);
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   -webkit-mask-composite: source-in; mask-composite: intersect;

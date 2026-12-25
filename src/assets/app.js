@@ -207,6 +207,8 @@ const ICONS = {
   info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v6"/><path d="M12 16.6v.2"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-7h5v7"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.6"/></svg>',
+  book: '<svg viewBox="0 0 24 24"><path d="M12 6.5C9.6 4.8 6.8 4.4 4 5.5v13c2.8-1.1 5.6-.7 8 1 2.4-1.7 5.2-2.1 8-1v-13c-2.8-1.1-5.6-.7-8-1Z"/><path d="M12 6.5v13"/></svg>',
   pin: '<svg class="pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/></svg>',
 }
 
@@ -229,13 +231,13 @@ function buildChrome() {
     corner.setAttribute('aria-label', '返回首页')
     corner.innerHTML = ICONS.home
   } else {
-    // 原来的「关于」按钮改成「更多」：图标沿用 info，不换三点图标
+    // 原来的「关于」按钮改成「更多」：三点图标
     corner.className = 'fab fab-more liquid'; corner.id = 'fabMore'; corner.type = 'button'
     corner.setAttribute('aria-label', '更多')
     corner.setAttribute('aria-haspopup', 'dialog')
     corner.setAttribute('aria-controls', 'moreCard')
     corner.setAttribute('aria-expanded', 'false')
-    corner.innerHTML = ICONS.info
+    corner.innerHTML = ICONS.more
   }
   document.body.append(menu, settings, corner)
   if (!onAbout) buildMoreMenu(corner)
@@ -319,7 +321,7 @@ function buildChrome() {
 
 /* ---------- 更多：右上角的玻璃卡片 ---------- */
 const UPDATE_INFO = [
-  { date: '2026-12-25', text: '首页标题区的全宽高斯模糊玻璃蒙版已完成，并优化其范围、颜色与边缘；右上角「更多」菜单上线，内含更新信息与关于页。' },
+  { date: '2026-12-25', text: '首页标题区的全宽高斯模糊玻璃蒙版已完成，并优化其范围、颜色与边缘；右上角「更多」改为简洁的三点菜单，内含关于页与更新信息。' },
   { date: '2026-12-22', text: '置顶相簿入口，发布《「Chimven 的相簿」上线公告》，并将标题改为全称。' },
   { date: '2026-12-21', text: '补齐手机端 favicon、apple-touch-icon 与 Web App Manifest。' },
   { date: '2026-12-20', text: '集合页时间目录改为年 / 月两级展开，修正日期排序；优化标签对齐、月份缩进与竖排诗笺。' },
@@ -331,40 +333,34 @@ function buildMoreMenu(trigger) {
   layer.className = 'more-layer'; layer.id = 'moreLayer'
   layer.innerHTML = `
     <div class="more-bd" id="moreBd" aria-hidden="true"></div>
-    <div class="more-card liquid" id="moreCard" role="dialog" aria-modal="true" aria-labelledby="moreTitle" tabindex="-1">
-      <header class="more-head">
-        <button class="more-back" id="moreBack" type="button" aria-label="返回" hidden>${ICONS.back}</button>
-        <h3 class="more-title" id="moreTitle">更多</h3>
-        <button class="more-close" id="moreClose" type="button" aria-label="关闭更多">
-          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
-        </button>
-      </header>
+    <div class="more-card liquid" id="moreCard" role="dialog" aria-modal="true" aria-label="更多" tabindex="-1">
       <div class="more-body" id="moreMenu">
-        <button class="more-item" id="moreUpdatesBtn" type="button">
-          <span>更新信息</span><small>最近几次的修改和优化</small>
-        </button>
         <a class="more-item" id="moreAboutLink" href="about.html">
-          <span>关于页</span><small>关于这个博客</small>
+          <span class="more-icon" aria-hidden="true">${ICONS.book}</span><span class="more-label">关于页</span>
         </a>
+        <button class="more-item" id="moreUpdatesBtn" type="button">
+          <span class="more-icon" aria-hidden="true">${ICONS.info}</span><span class="more-label">更新信息</span>
+        </button>
       </div>
       <div class="more-body more-updates" id="moreUpdates" tabindex="-1" hidden>
-        <p class="more-updates-lead">最近几次的修改和优化</p>
+        <button class="more-updates-back" id="moreBack" type="button" aria-label="返回更多菜单">
+          <span class="more-icon" aria-hidden="true">${ICONS.back}</span><span class="more-label">更新信息</span>
+        </button>
         <ol class="more-list">${UPDATE_INFO.map((item) => `<li><time datetime="${item.date}">${item.date.slice(5).replace('-', '.')}</time><p>${item.text}</p></li>`).join('')}</ol>
       </div>
     </div>`
   document.body.append(layer)
 
   const card = $('#moreCard', layer), backdrop = $('#moreBd', layer)
-  const closeBtn = $('#moreClose', layer), backBtn = $('#moreBack', layer), title = $('#moreTitle', layer)
+  const backBtn = $('#moreBack', layer)
   const menuView = $('#moreMenu', layer), updatesView = $('#moreUpdates', layer), updatesBtn = $('#moreUpdatesBtn', layer)
 
   const setView = (updates, focus = false) => {
     menuView.hidden = updates
     updatesView.hidden = !updates
-    backBtn.hidden = !updates
-    title.textContent = updates ? '更新信息' : '更多'
+    card.setAttribute('aria-label', updates ? '更新信息' : '更多')
     if (updates) updatesView.scrollTop = 0
-    if (focus) (updates ? updatesView : updatesBtn).focus({ preventScroll: true })
+    if (focus) (updates ? backBtn : updatesBtn).focus({ preventScroll: true })
   }
   // 窄屏时列表页标题会落在卡片原位置后面；卡片下移让开标题，仍与右上角按钮对齐。
   const placeCard = () => {
@@ -397,7 +393,6 @@ function buildMoreMenu(trigger) {
 
   trigger.addEventListener('click', () => layer.classList.contains('show') ? close() : open())
   backdrop.addEventListener('click', () => close())
-  closeBtn.addEventListener('click', () => close())
   backBtn.addEventListener('click', () => setView(false, true))
   updatesBtn.addEventListener('click', () => setView(true, true))
   addEventListener('resize', () => { if (layer.classList.contains('show')) placeCard() })

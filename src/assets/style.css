@@ -48,11 +48,12 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
   --glass-rim: inset 0 1px 0 rgba(255,255,255,.62), inset 0 -1px 0 rgba(84,64,42,.05);
   --card-filter: blur(18px) saturate(145%) brightness(1.04) contrast(1.02);
 
-  /* 设置面板引用同一套玻璃变量 */
+  /* 更多菜单等浮层引用同一套玻璃变量 */
   --sheet-glass: var(--glass-bg);
   --sheet-brd: var(--glass-brd);
   --btn-glass: linear-gradient(135deg, rgba(255,255,255,.26), rgba(255,255,255,.09));
   --sheet-bright: 1.04;   /* 轻微提亮即可，过大会把底层洗成纯白 */
+  --sheet-panel-glass: linear-gradient(135deg, rgba(251,248,242,.97), rgba(247,242,234,.94));
   /* 贴底链接卡片：比其他卡片更透、更亮 */
   --links-glass: linear-gradient(135deg, rgba(251,248,242,.26), rgba(251,248,242,.16));
   --links-filter: blur(16px) saturate(140%) brightness(1.04);
@@ -95,6 +96,7 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
     --sheet-brd: var(--glass-brd);
     --btn-glass: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05));
     --sheet-bright: 1.04;
+    --sheet-panel-glass: linear-gradient(135deg, rgba(46,42,38,.97), rgba(32,29,26,.95));
     --links-glass: linear-gradient(135deg, rgba(28,26,24,.26), rgba(28,26,24,.16));
     --links-filter: blur(16px) saturate(140%) brightness(1.04);
     --bar-glass: linear-gradient(180deg, rgba(28,26,24,.90), rgba(28,26,24,.78));
@@ -123,6 +125,7 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
   --sheet-brd: var(--glass-brd);
   --btn-glass: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05));
   --sheet-bright: 1.04;
+  --sheet-panel-glass: linear-gradient(135deg, rgba(46,42,38,.97), rgba(32,29,26,.95));
   --links-glass: linear-gradient(135deg, rgba(28,26,24,.26), rgba(28,26,24,.16));
   --links-filter: blur(16px) saturate(140%) brightness(1.04);
   --bar-glass: linear-gradient(180deg, rgba(28,26,24,.90), rgba(28,26,24,.78));
@@ -337,25 +340,8 @@ body[data-page="about"] .fab-settings { right: calc(var(--gutter) + 62px); }
 .more-icon { flex: none; width: 20px; height: 20px; display: grid; place-items: center; color: var(--text-soft); }
 .more-icon svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .more-label { display: block; min-width: 0; }
-.more-updates { padding: 5px 10px 8px; }
-.more-updates-back {
-  display: flex; align-items: center; gap: 8px; width: 100%;
-  padding: 9px 2px 8px; border: 0; border-radius: 12px; background: transparent;
-  color: var(--text); font-family: var(--serif); font-size: 14px; font-weight: 600;
-  line-height: 1.3; text-align: left; cursor: pointer;
-}
-.more-updates-back:hover { color: var(--text-soft); }
-.more-updates-back .more-icon { width: 18px; height: 18px; }
-.more-updates-back .more-icon svg { width: 16px; height: 16px; }
-.more-list { list-style: none; margin: 0; padding: 0; }
-.more-list li {
-  display: block; padding: 9px 0; border-bottom: 1px solid var(--line-soft);
-}
-.more-list li:last-child { border-bottom: 0; }
-.more-list time { display: block; margin-bottom: 2px; font-size: 10.5px; letter-spacing: .02em; color: var(--text-mute); font-variant-numeric: tabular-nums; }
-.more-list p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--text-soft); }
-.more-card:focus, .more-card:focus-visible, .more-updates:focus, .more-updates:focus-visible { outline: none; }
-.more-item:focus-visible, .more-updates-back:focus-visible {
+.more-card:focus, .more-card:focus-visible { outline: none; }
+.more-item:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -956,7 +942,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   display: flex; flex-direction: column;
   overflow: hidden;
   /* 厚层玻璃：模糊更宽、阴影更稳，让面板文字在动态内容上保持清晰 */
-  background: var(--sheet-glass);
+  background: var(--sheet-panel-glass);
   backdrop-filter: blur(20px) saturate(145%) brightness(var(--sheet-bright));
   -webkit-backdrop-filter: blur(20px) saturate(145%) brightness(var(--sheet-bright));
   border: 1px solid var(--sheet-brd);
@@ -983,6 +969,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   background: rgba(127,127,127,.09); border: 1px solid var(--line-soft);
 }
 .sheet-close svg { width: 15px; height: 15px; stroke: var(--text-soft); fill: none; stroke-width: 2; stroke-linecap: round; }
+.sheet-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* 只有长卡片（展开态）可滚动；短卡片隐藏溢出，不出现滚动条 */
 .sheet-scroll {
   flex: 1; min-height: 0; overflow-y: hidden;
@@ -992,6 +979,20 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 .sheet.expanded .sheet-scroll {
   overflow-y: auto; -webkit-overflow-scrolling: touch;
 }
+
+/* ============ 更新信息：与设置同款的独立卡片（来自相簿的更新列表排版） ============ */
+.updates-sheet .sheet-panel { height: min(72vh, 620px); }
+.updates-sheet .sheet-bar { cursor: default; }
+.updates-sheet .sheet-scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.updates-list { display: flex; flex-direction: column; }
+.update-item { padding: 16px 0 18px; border-top: 1px solid var(--line-soft); }
+.update-item:first-child { border-top: 0; padding-top: 4px; }
+.update-meta { display: flex; align-items: center; gap: 8px; }
+.update-date { font-size: 11.5px; letter-spacing: .08em; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.update-badge { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 1px 7px; line-height: 1.6; }
+.update-title { margin: 6px 0 0; font-family: var(--serif); font-size: 16.5px; font-weight: 600; line-height: 1.45; letter-spacing: .01em; }
+.update-text { margin: 6px 0 0; font-size: 13px; line-height: 1.75; color: var(--text-soft); }
+.updates-empty { margin: 24px 0; font-size: 13px; color: var(--text-mute); }
 .setting-row {
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
   padding: 15px 0; border-top: 1px solid var(--line-soft);

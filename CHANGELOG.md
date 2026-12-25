@@ -2389,3 +2389,29 @@ M.Chinven@outlook.com
 - `blog_more_simple_test.mjs`：ALL PASSED — 菜单与更新信息宽均 144px，菜单字号 15px，每行高 46px，更新信息 SVG 包含点（`M12 7.4v.2`）在上、短竖（`M12 11v5.5`）在下的 i；六种宽度 + 深色下标题避让、无横向溢出、可滚到末条更新、无运行时异常。
 - `blog_fab_swap_test.mjs`：ALL PASSED（旧的 288px 菜单宽断言更新为 144px 后，按钮顺序 / Tab / 关于页检查保持通过）。`blog_glass_visual_test_v2.mjs`：ALL PASSED（滚动边缘与玻璃相关样式无回归）。
 - 放大截图复查 ⓘ 图标与 15px 菜单文字清晰；桌面浅 / 深色、900 / 390 / 320 宽度截图均通过视觉检查。
+
+---
+
+## 2026-12-25 19:36 — 更新信息改为独立卡片，设置与更新卡片采用相簿同款高不透明度玻璃
+
+### 需求
+
+用户：「更新信息就用这种方式展示吧，就类似于设置页的那个卡片一样，然后把设置页的卡片透明度降低点吧，就像如图所示这样，你要看源代码的话，可以去相簿的文件夹里看。」（附相簿更新卡片截图）
+
+### 实现
+
+`src/assets/app.js`：`UPDATE_INFO` 改为 6 条 `{ date, title, text }`；更新信息不再是 More 卡片内的第二视图，而是 `initUpdatesSheet()` 建出的独立 `#updatesSheet` 底部卡片。日期 / 标题 / 正文分层，首条显示「最新」胶囊，支持滚动；More 仍只保留「关于页 / 更新信息」两行与 144px 宽。
+
+新卡片沿用与设置相同的 `#updatesPanel.sheet-panel.liquid` 结构与覆盖层锁；点击「更新信息」先关闭 More 再打开底部卡片。X、点背景、Esc 可关，关闭把焦点还给 More 按钮；打开时焦点落在关闭按钮，Tab 与 Shift+Tab 只在卡片内循环。`initDrawer` 的滑动保护从只看设置面板改为任意 `.sheet.show`，防止在更新卡片上左右滑动误开抽屉。更新条目仍用 `esc()` 转义。
+
+`src/assets/style.css`：新增 `--sheet-panel-glass` 给长卡片（设置 / 更新）使用，light 为 `rgba(251,248,242,.97)`→`rgba(247,242,234,.94)`，dark 为 `rgba(46,42,38,.97)`→`rgba(32,29,26,.95)`，与相簿一致；`.more-card` 保持原来的 `--sheet-glass`。更新卡高 `min(72vh,620px)`，标题 16.5px 衬线、正文 13px/1.75、日期 11.5px、最新胶囊 accent；清理旧 `.more-updates` 等相关样式；`.sheet-close:focus-visible` 用 accent 描边，避免默认黑色焦点圈。
+
+`UPDATE_INFO` 新增最新条目「更新信息改为独立卡片」，之前 12-25 条目补标题「渐进模糊、玻璃与更多菜单」，更早条目补中文标题。
+
+### 验证
+
+`node tools/build.mjs`：build ok 853.1 KB / 16 files，`assets/style.a9098e66bf9bc09e.css`、`assets/app.a9dd7321d4ebd380.js`、`assets/fonts/NotoSerifSC.0ec996558865ea81.woff2`；`node --check src/assets/app.js` 与 `git diff --check` 通过。
+
+`blog_updates_sheet_test.mjs`：FAILS 0。用真实 CDP pointer / keyboard 覆盖 1440x900 浅色与深色、900 / 600 / 480 / 390 / 320 视口与 390x844、320x568 移动端：More 保持两行，6 条更新与最新标记、dialog ARIA、初始焦点与 Tab 焦点笼、Esc / 关闭按钮 / 背景关闭及焦点回还、重开回顶、内部滚动到末条、body 滚动锁、明暗新玻璃一致、More 保持原玻璃、无横向溢出、无 runtime exception。
+
+复看浅色 / 深色 / 390 / 320 截图：卡片文字清晰，背景不再干扰；移动端更新条目完整可滚。设置面板的关闭交互未改（仍为关闭按钮 / 背景；原未实现 Esc 关闭）。

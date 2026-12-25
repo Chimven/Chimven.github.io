@@ -323,12 +323,15 @@ function buildChrome() {
 
 /* ---------- 更多：右上角的玻璃卡片 ---------- */
 const UPDATE_INFO = [
-  { date: '2026-12-25', text: '首页列表顶部改为四层渐进模糊的滚动边缘；按 Apple HIG 重做玻璃高光、内描边与阴影，并在增强对比度模式下自动降级为实色。右上角「更多」与设置按钮交换，成为简洁的三点菜单，更多卡片收窄至约三枚按钮宽，更新信息图标改为小写 i。' },
-  { date: '2026-12-22', text: '置顶相簿入口，发布《「Chimven 的相簿」上线公告》，并将标题改为全称。' },
-  { date: '2026-12-21', text: '补齐手机端 favicon、apple-touch-icon 与 Web App Manifest。' },
-  { date: '2026-12-20', text: '集合页时间目录改为年 / 月两级展开，修正日期排序；优化标签对齐、月份缩进与竖排诗笺。' },
-  { date: '2026-12-12', text: '设置面板的滚轮展开更顺手：在卡片任意位置滚动都能触发展开。' },
+  { date: '2026-12-25', title: '更新信息改为独立卡片', text: '点击「更多 → 更新信息」后，以与设置同款的独立卡片展示：日期、标题、正文分层，首条带「最新」标记，可滚动查看全部。设置卡片同步改用高不透明度的奶油玻璃底，背景不再干扰文字。' },
+  { date: '2026-12-25', title: '渐进模糊、玻璃与更多菜单', text: '首页列表顶部改为四层渐进模糊的滚动边缘；按 Apple HIG 重做玻璃高光、内描边与阴影，并在增强对比度模式下自动降级为实色。右上角「更多」与设置按钮交换，成为简洁的三点菜单，更多卡片收窄至约三枚按钮宽，更新信息图标改为小写 i。' },
+  { date: '2026-12-22', title: '相簿上线公告', text: '置顶相簿入口，发布《「Chimven 的相簿」上线公告》，并将标题改为全称。' },
+  { date: '2026-12-21', title: '补齐站点图标与 Web App Manifest', text: '补齐手机端 favicon、apple-touch-icon 与 Web App Manifest。' },
+  { date: '2026-12-20', title: '集合页时间目录与排版优化', text: '集合页时间目录改为年 / 月两级展开，修正日期排序；优化标签对齐、月份缩进与竖排诗笺。' },
+  { date: '2026-12-12', title: '设置面板滚轮展开优化', text: '设置面板的滚轮展开更顺手：在卡片任意位置滚动都能触发展开。' },
 ]
+
+let openUpdatesSheet = null
 
 function buildMoreMenu(trigger) {
   const layer = document.createElement('div')
@@ -340,30 +343,16 @@ function buildMoreMenu(trigger) {
         <a class="more-item" id="moreAboutLink" href="about.html">
           <span class="more-icon" aria-hidden="true">${ICONS.book}</span><span class="more-label">关于页</span>
         </a>
-        <button class="more-item" id="moreUpdatesBtn" type="button">
+        <button class="more-item" id="moreUpdatesBtn" type="button" aria-haspopup="dialog">
           <span class="more-icon" aria-hidden="true">${ICONS.info}</span><span class="more-label">更新信息</span>
         </button>
-      </div>
-      <div class="more-body more-updates" id="moreUpdates" tabindex="-1" hidden>
-        <button class="more-updates-back" id="moreBack" type="button" aria-label="返回更多菜单">
-          <span class="more-icon" aria-hidden="true">${ICONS.back}</span><span class="more-label">更新信息</span>
-        </button>
-        <ol class="more-list">${UPDATE_INFO.map((item) => `<li><time datetime="${item.date}">${item.date.slice(5).replace('-', '.')}</time><p>${item.text}</p></li>`).join('')}</ol>
       </div>
     </div>`
   document.body.append(layer)
 
   const card = $('#moreCard', layer), backdrop = $('#moreBd', layer)
-  const backBtn = $('#moreBack', layer)
-  const menuView = $('#moreMenu', layer), updatesView = $('#moreUpdates', layer), updatesBtn = $('#moreUpdatesBtn', layer)
+  const updatesBtn = $('#moreUpdatesBtn', layer)
 
-  const setView = (updates, focus = false) => {
-    menuView.hidden = updates
-    updatesView.hidden = !updates
-    card.setAttribute('aria-label', updates ? '更新信息' : '更多')
-    if (updates) updatesView.scrollTop = 0
-    if (focus) (updates ? backBtn : updatesBtn).focus({ preventScroll: true })
-  }
   // 窄屏时列表页标题会落在卡片原位置后面；卡片下移让开标题，仍与右上角按钮对齐。
   const placeCard = () => {
     layer.style.removeProperty('--more-top')
@@ -377,7 +366,6 @@ function buildMoreMenu(trigger) {
     }
   }
   const open = () => {
-    setView(false)
     placeCard()
     layer.classList.add('show')
     trigger.setAttribute('aria-expanded', 'true')
@@ -389,14 +377,12 @@ function buildMoreMenu(trigger) {
     layer.classList.remove('show')
     trigger.setAttribute('aria-expanded', 'false')
     syncOverlayLock()
-    setView(false)
     if (restoreFocus) trigger.focus({ preventScroll: true })
   }
 
   trigger.addEventListener('click', () => layer.classList.contains('show') ? close() : open())
   backdrop.addEventListener('click', () => close())
-  backBtn.addEventListener('click', () => setView(false, true))
-  updatesBtn.addEventListener('click', () => setView(true, true))
+  updatesBtn.addEventListener('click', () => { close(false); openUpdatesSheet?.(trigger) })
   addEventListener('resize', () => { if (layer.classList.contains('show')) placeCard() })
 
   document.addEventListener('keydown', (e) => {
@@ -413,6 +399,78 @@ function buildMoreMenu(trigger) {
       e.preventDefault(); first.focus()
     }
   })
+}
+
+/* ---------- 更新信息：与设置面板同款的独立底部卡片 ---------- */
+function initUpdatesSheet() {
+  const sheet = document.createElement('div')
+  sheet.className = 'sheet updates-sheet'
+  sheet.id = 'updatesSheet'
+  const items = Array.isArray(UPDATE_INFO) ? UPDATE_INFO : []
+  const entries = items.length
+    ? items.map((u, i) => `
+      <article class="update-item">
+        <div class="update-meta">
+          <time class="update-date" datetime="${esc(u.date)}">${esc(String(u.date || '').replace(/-/g, '.'))}</time>
+          ${i === 0 ? '<span class="update-badge">最新</span>' : ''}
+        </div>
+        <h4 class="update-title">${esc(u.title)}</h4>
+        ${u.text ? `<p class="update-text">${esc(u.text)}</p>` : ''}
+      </article>`).join('')
+    : '<p class="updates-empty">暂无更新。</p>'
+  sheet.innerHTML = `
+    <div class="sheet-bd" id="updatesBd"></div>
+    <div class="sheet-panel liquid" id="updatesPanel" role="dialog" aria-modal="true" aria-labelledby="updatesTitle" tabindex="-1">
+      <div class="sheet-bar">
+        <h3 id="updatesTitle">更新信息</h3>
+        <button class="sheet-close" id="btnCloseUpdates" type="button" aria-label="关闭更新信息">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="sheet-scroll updates-scroll" id="updatesScroll">
+        <div class="updates-list">${entries}</div>
+      </div>
+    </div>`
+  document.body.append(sheet)
+
+  const panel = $('#updatesPanel', sheet)
+  const scroller = $('#updatesScroll', sheet)
+  const closeBtn = $('#btnCloseUpdates', sheet)
+  let lastFocus = null
+
+  const close = (restoreFocus = true) => {
+    if (!sheet.classList.contains('show')) return
+    sheet.classList.remove('show')
+    syncOverlayLock()
+    if (restoreFocus && lastFocus && lastFocus.isConnected) lastFocus.focus({ preventScroll: true })
+    lastFocus = null
+  }
+  const open = (returnTo) => {
+    lastFocus = returnTo instanceof HTMLElement && returnTo.isConnected
+      ? returnTo
+      : document.activeElement instanceof HTMLElement ? document.activeElement : null
+    sheet.classList.add('show')
+    syncOverlayLock()
+    scroller.scrollTop = 0
+    closeBtn.focus({ preventScroll: true })
+  }
+
+  closeBtn.addEventListener('click', () => close())
+  $('#updatesBd', sheet).addEventListener('click', () => close())
+
+  document.addEventListener('keydown', (e) => {
+    if (!sheet.classList.contains('show')) return
+    if (e.key === 'Escape') { e.preventDefault(); close(); return }
+    if (e.key !== 'Tab') return
+    const controls = [...panel.querySelectorAll('a[href], button:not([disabled])')]
+      .filter((el) => el.getClientRects().length)
+    if (!controls.length) { e.preventDefault(); panel.focus(); return }
+    const first = controls[0], last = controls[controls.length - 1], active = document.activeElement
+    if (e.shiftKey && (active === first || !panel.contains(active))) { e.preventDefault(); last.focus() }
+    else if (!e.shiftKey && (active === last || !panel.contains(active))) { e.preventDefault(); first.focus() }
+  })
+
+  openUpdatesSheet = open
 }
 
 /* ---------- 集合抽屉内容 ---------- */
@@ -520,7 +578,7 @@ function initDrawer() {
     if (sx === null) return
     const dx = e.changedTouches[0].clientX - sx
     const dy = e.changedTouches[0].clientY - sy
-    const sheetOpen = $('#settingsSheet')?.classList.contains('show')
+    const sheetOpen = !!$('.sheet.show')
     if (!sheetOpen && Math.abs(dx) > 62 && Math.abs(dx) > Math.abs(dy) * 1.4) {
       if (dx > 0 && sx < innerWidth * 0.4 && !drawer.classList.contains('show')) open()
       else if (dx < 0 && drawer.classList.contains('show')) close()
@@ -1122,6 +1180,7 @@ async function boot() {
   buildChrome()
   initDrawer()
   initSettings()
+  initUpdatesSheet()
   initCodeCopy()
   try {
     const data = await loadData()

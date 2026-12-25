@@ -277,6 +277,87 @@ body[data-page="home"].view-cover .fab:hover { transform: translateY(-12px) scal
 .fab-menu { left: var(--gutter); }
 .fab-settings { right: calc(var(--gutter) + 62px); }
 .fab-about { right: var(--gutter); }
+.fab-more { right: var(--gutter); }
+
+/* ============ 更多：右上角的高斯模糊玻璃卡片 ============ */
+.more-layer {
+  position: fixed; inset: 0; z-index: 80;
+  visibility: hidden; pointer-events: none;
+  transition: visibility 0s .28s;
+}
+.more-layer.show { visibility: visible; pointer-events: auto; transition: visibility 0s 0s; }
+.more-bd {
+  position: absolute; inset: 0; background: rgba(42, 36, 30, .10);
+  opacity: 0; transition: opacity .26s ease;
+}
+.more-layer.show .more-bd { opacity: 1; }
+.more-card {
+  position: absolute; right: var(--gutter);
+  width: min(340px, calc(100vw - var(--gutter) * 2));
+  top: var(--more-top, calc(var(--safe-t) + 78px));
+  max-height: calc(100vh - var(--more-top, calc(var(--safe-t) + 78px)) - 20px);
+  max-height: calc(100dvh - var(--more-top, calc(var(--safe-t) + 78px)) - 20px);
+  display: flex; flex-direction: column;
+  border-radius: 22px;
+  background: var(--sheet-glass);
+  -webkit-backdrop-filter: blur(20px) saturate(160%) brightness(var(--sheet-bright));
+  backdrop-filter: blur(20px) saturate(160%) brightness(var(--sheet-bright));
+  border: 1px solid var(--sheet-brd);
+  box-shadow: 0 18px 50px rgba(84,64,42,.18), inset 0 1px 0 rgba(255,255,255,.16);
+  color: var(--text);
+  opacity: 0; transform: translateY(-8px) scale(.96); transform-origin: top right;
+  transition: opacity .2s ease, transform .28s cubic-bezier(.32,.72,0,1);
+  overflow: hidden;
+}
+.more-layer.show .more-card { opacity: 1; transform: none; }
+.more-head {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  min-height: 56px; padding: 0 10px 0 20px; border-bottom: 1px solid var(--line-soft);
+}
+.more-title { flex: 1; margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600; letter-spacing: .01em; }
+.more-back, .more-close {
+  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer;
+  background: rgba(127,127,127,.09); border: 1px solid var(--line-soft);
+}
+.more-back svg, .more-close svg {
+  width: 15px; height: 15px; stroke: var(--text-soft); fill: none;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.more-body { min-height: 0; padding: 10px 10px 12px; overflow-y: auto; overscroll-behavior: contain; }
+#moreLayer [hidden] { display: none !important; }
+.more-item {
+  position: relative; display: block; width: 100%; padding: 13px 36px 14px 16px;
+  border: 0; border-radius: 14px; background: rgba(127,127,127,.06);
+  color: var(--text); font-family: var(--serif); text-align: left; text-decoration: none;
+  cursor: pointer; transition: background .18s, transform .18s;
+}
+.more-item + .more-item { margin-top: 6px; }
+.more-item span { display: block; font-size: 15.5px; font-weight: 600; }
+.more-item small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--text-mute); }
+.more-item::after {
+  content: "›"; position: absolute; right: 16px; top: 50%;
+  transform: translateY(-50%); font-size: 22px; line-height: 1; color: var(--text-mute);
+}
+.more-item:hover { background: rgba(127,127,127,.13); }
+.more-item:active { transform: scale(.985); }
+.more-updates { padding: 2px 18px 10px; }
+.more-updates-lead { margin: 11px 0 2px; font-size: 11.5px; letter-spacing: .04em; color: var(--text-mute); }
+.more-list { list-style: none; margin: 0; padding: 0; }
+.more-list li {
+  display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px;
+  padding: 13px 0; border-bottom: 1px solid var(--line-soft);
+}
+.more-list li:last-child { border-bottom: 0; }
+.more-list time { font-size: 11.5px; letter-spacing: .02em; color: var(--text-mute); padding-top: 3px; font-variant-numeric: tabular-nums; }
+.more-list p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--text-soft); }
+.more-card:focus, .more-card:focus-visible, .more-updates:focus, .more-updates:focus-visible { outline: none; }
+.more-close:focus-visible, .more-back:focus-visible, .more-item:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .more-layer, .more-bd, .more-card { transition-duration: .01ms !important; }
+}
 
 /* ============ 布局 ============ */
 .wrap { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter); position: relative; z-index: 1; }

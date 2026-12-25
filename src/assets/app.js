@@ -211,7 +211,7 @@ const ICONS = {
 }
 
 function buildChrome() {
-  // 悬浮按钮：左上集合 / 右上设置 / 右上关于
+  // 悬浮按钮：左上集合 / 右上设置 / 右上更多（关于页保留回首页的小房子）
   // 文章页：左上角换成「返回集合页」的 < 形箭头（与关于页返回首页同构）；其它页仍是集合三横
   const onPost = document.body.dataset.page === 'post'
   const menu = document.createElement(onPost ? 'a' : 'button')
@@ -221,14 +221,24 @@ function buildChrome() {
   const settings = document.createElement('button')
   settings.className = 'fab fab-settings liquid'; settings.id = 'fabSettings'
   settings.setAttribute('aria-label', '设置'); settings.innerHTML = ICONS.gear
-  const about = document.createElement('a')
-  about.className = 'fab fab-about liquid'; about.id = 'fabAbout'
-  // 关于页：此按钮变「返回首页」小房子；其它页仍是「关于」
   const onAbout = document.body.dataset.page === 'about'
-  about.href = onAbout ? 'index.html' : 'about.html'
-  about.setAttribute('aria-label', onAbout ? '返回首页' : '关于')
-  about.innerHTML = onAbout ? ICONS.home : ICONS.info
-  document.body.append(menu, settings, about)
+  const corner = document.createElement(onAbout ? 'a' : 'button')
+  if (onAbout) {
+    corner.className = 'fab fab-about liquid'; corner.id = 'fabAbout'
+    corner.href = 'index.html'
+    corner.setAttribute('aria-label', '返回首页')
+    corner.innerHTML = ICONS.home
+  } else {
+    // 原来的「关于」按钮改成「更多」：图标沿用 info，不换三点图标
+    corner.className = 'fab fab-more liquid'; corner.id = 'fabMore'; corner.type = 'button'
+    corner.setAttribute('aria-label', '更多')
+    corner.setAttribute('aria-haspopup', 'dialog')
+    corner.setAttribute('aria-controls', 'moreCard')
+    corner.setAttribute('aria-expanded', 'false')
+    corner.innerHTML = ICONS.info
+  }
+  document.body.append(menu, settings, corner)
+  if (!onAbout) buildMoreMenu(corner)
 
   // 集合抽屉
   const bd = document.createElement('div')
@@ -305,6 +315,107 @@ function buildChrome() {
     </div>`
   document.body.append(sheet)
   syncSettingsUI()
+}
+
+/* ---------- 更多：右上角的玻璃卡片 ---------- */
+const UPDATE_INFO = [
+  { date: '2026-12-25', text: '首页标题区的全宽高斯模糊玻璃蒙版已完成，并优化其范围、颜色与边缘；右上角「更多」菜单上线，内含更新信息与关于页。' },
+  { date: '2026-12-22', text: '置顶相簿入口，发布《「Chimven 的相簿」上线公告》，并将标题改为全称。' },
+  { date: '2026-12-21', text: '补齐手机端 favicon、apple-touch-icon 与 Web App Manifest。' },
+  { date: '2026-12-20', text: '集合页时间目录改为年 / 月两级展开，修正日期排序；优化标签对齐、月份缩进与竖排诗笺。' },
+  { date: '2026-12-12', text: '设置面板的滚轮展开更顺手：在卡片任意位置滚动都能触发展开。' },
+]
+
+function buildMoreMenu(trigger) {
+  const layer = document.createElement('div')
+  layer.className = 'more-layer'; layer.id = 'moreLayer'
+  layer.innerHTML = `
+    <div class="more-bd" id="moreBd" aria-hidden="true"></div>
+    <div class="more-card liquid" id="moreCard" role="dialog" aria-modal="true" aria-labelledby="moreTitle" tabindex="-1">
+      <header class="more-head">
+        <button class="more-back" id="moreBack" type="button" aria-label="返回" hidden>${ICONS.back}</button>
+        <h3 class="more-title" id="moreTitle">更多</h3>
+        <button class="more-close" id="moreClose" type="button" aria-label="关闭更多">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="more-body" id="moreMenu">
+        <button class="more-item" id="moreUpdatesBtn" type="button">
+          <span>更新信息</span><small>最近几次的修改和优化</small>
+        </button>
+        <a class="more-item" id="moreAboutLink" href="about.html">
+          <span>关于页</span><small>关于这个博客</small>
+        </a>
+      </div>
+      <div class="more-body more-updates" id="moreUpdates" tabindex="-1" hidden>
+        <p class="more-updates-lead">最近几次的修改和优化</p>
+        <ol class="more-list">${UPDATE_INFO.map((item) => `<li><time datetime="${item.date}">${item.date.slice(5).replace('-', '.')}</time><p>${item.text}</p></li>`).join('')}</ol>
+      </div>
+    </div>`
+  document.body.append(layer)
+
+  const card = $('#moreCard', layer), backdrop = $('#moreBd', layer)
+  const closeBtn = $('#moreClose', layer), backBtn = $('#moreBack', layer), title = $('#moreTitle', layer)
+  const menuView = $('#moreMenu', layer), updatesView = $('#moreUpdates', layer), updatesBtn = $('#moreUpdatesBtn', layer)
+
+  const setView = (updates, focus = false) => {
+    menuView.hidden = updates
+    updatesView.hidden = !updates
+    backBtn.hidden = !updates
+    title.textContent = updates ? '更新信息' : '更多'
+    if (updates) updatesView.scrollTop = 0
+    if (focus) (updates ? updatesView : updatesBtn).focus({ preventScroll: true })
+  }
+  // 窄屏时列表页标题会落在卡片原位置后面；卡片下移让开标题，仍与右上角按钮对齐。
+  const placeCard = () => {
+    layer.style.removeProperty('--more-top')
+    const heading = document.querySelector('.title-x')
+    if (!heading) return
+    const hr = heading.getBoundingClientRect()
+    if (!hr.width || hr.bottom <= 0 || hr.top >= innerHeight) return
+    if (hr.right > card.offsetLeft && hr.bottom + 14 > card.offsetTop) {
+      const top = Math.min(hr.bottom + 14, innerHeight - 300)
+      if (top > card.offsetTop) layer.style.setProperty('--more-top', Math.round(top) + 'px')
+    }
+  }
+  const open = () => {
+    setView(false)
+    placeCard()
+    layer.classList.add('show')
+    trigger.setAttribute('aria-expanded', 'true')
+    syncOverlayLock()
+    card.focus({ preventScroll: true })
+  }
+  const close = (restoreFocus = true) => {
+    if (!layer.classList.contains('show')) return
+    layer.classList.remove('show')
+    trigger.setAttribute('aria-expanded', 'false')
+    syncOverlayLock()
+    setView(false)
+    if (restoreFocus) trigger.focus({ preventScroll: true })
+  }
+
+  trigger.addEventListener('click', () => layer.classList.contains('show') ? close() : open())
+  backdrop.addEventListener('click', () => close())
+  closeBtn.addEventListener('click', () => close())
+  backBtn.addEventListener('click', () => setView(false, true))
+  updatesBtn.addEventListener('click', () => setView(true, true))
+  addEventListener('resize', () => { if (layer.classList.contains('show')) placeCard() })
+
+  document.addEventListener('keydown', (e) => {
+    if (!layer.classList.contains('show')) return
+    if (e.key === 'Escape') { e.preventDefault(); close(); return }
+    if (e.key !== 'Tab') return
+    const items = [...card.querySelectorAll('a[href], button:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => el.getClientRects().length)
+    if (!items.length) { e.preventDefault(); card.focus(); return }
+    const first = items[0], last = items[items.length - 1], active = document.activeElement
+    if (e.shiftKey && (active === first || !items.includes(active))) {
+      e.preventDefault(); last.focus()
+    } else if (!e.shiftKey && (active === last || !items.includes(active))) {
+      e.preventDefault(); first.focus()
+    }
+  })
 }
 
 /* ---------- 集合抽屉内容 ---------- */
@@ -387,7 +498,7 @@ function fillDrawer(data) {
 
 /* 面板/抽屉弹出时锁定底层滚动 */
 function syncOverlayLock() {
-  const anyOpen = !!document.querySelector('.sheet.show, .drawer.show')
+  const anyOpen = !!document.querySelector('.sheet.show, .drawer.show, .more-layer.show')
   document.documentElement.classList.toggle('overlay-open', anyOpen)
   document.body.classList.toggle('overlay-open', anyOpen)
 }

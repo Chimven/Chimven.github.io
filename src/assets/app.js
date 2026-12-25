@@ -198,6 +198,20 @@ function initPrefs() {
   let s = null, on = true, w = null
   try { s = normSize(localStorage.getItem(SIZE_KEY)); on = localStorage.getItem(MOTION_KEY) !== '0'; w = normWidth(localStorage.getItem(WIDTH_KEY)) } catch (e) {}
   applySize(s); applyMotion(on); applyWidth(w)
+  // bfcache 会原样恢复旧页的 DOM：旧页的外观仍停在此前离开时的设置，但 localStorage
+  // 已经由后来浏览的页面更新。恢复时按当前共享设置重新落一遍主题、字号、宽度与动效，
+  // 再同步设置面板，让返回后的页面与刚才那一页保持一致。普通重载仍走上面的初始读取。
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return
+    let t = 'auto'
+    try {
+      s = normSize(localStorage.getItem(SIZE_KEY)); on = localStorage.getItem(MOTION_KEY) !== '0'; w = normWidth(localStorage.getItem(WIDTH_KEY))
+      t = localStorage.getItem(THEME_KEY) || 'auto'
+    } catch (err) {}
+    applyTheme(t === 'light' || t === 'dark' ? t : 'auto')
+    applySize(s); applyMotion(on); applyWidth(w)
+    syncSettingsUI()
+  })
 }
 
 /* ---------- 悬浮按钮 + 抽屉 + 设置面板骨架 ---------- */
@@ -325,7 +339,7 @@ function buildChrome() {
 
 /* ---------- 更多：右上角的玻璃卡片 ---------- */
 const UPDATE_INFO = [
-  { date: '2026-12-25', title: '液态玻璃、更新信息与阅读恢复', text: '全站按钮、菜单、设置和更新卡片改用折射液态玻璃（增强对比度时自动降级为实色），首页列表顶部加入四层渐进模糊；「更新信息」改为独立卡片，更多与设置按钮交换并收紧菜单。支持浏览器后退恢复上一页和阅读位置，并修复集合抽屉滚动条穿出圆角。' },
+  { date: '2026-12-25', title: '液态玻璃、更新信息与阅读恢复', text: '全站按钮、菜单、设置和更新卡片改用折射液态玻璃（增强对比度时自动降级为实色），首页列表顶部加入四层渐进模糊；「更新信息」改为独立卡片，更多与设置按钮交换并收紧菜单。支持浏览器后退恢复上一页和阅读位置，返回时以最近一次的主题、字号、宽度与动效设置覆盖旧页，并修复集合抽屉滚动条穿出圆角。' },
   { date: '2026-12-22', title: '相簿上线公告', text: '置顶相簿入口，发布《「Chimven 的相簿」上线公告》，并将标题改为全称。' },
   { date: '2026-12-21', title: '补齐站点图标与 Web App Manifest', text: '补齐手机端 favicon、apple-touch-icon 与 Web App Manifest。' },
   { date: '2026-12-20', title: '集合页时间目录与排版优化', text: '集合页时间目录改为年 / 月两级展开，修正日期排序；优化标签对齐、月份缩进与竖排诗笺。' },

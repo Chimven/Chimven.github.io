@@ -2648,6 +2648,24 @@ v0.3.0 Release 已由用户在网页发布（published_at 2026-12-04T18:34:35Z�
 - `CHANGELOG.md` 结构校验：20 个日期标题按升序、同日时间升序、代码围栏配对；142 条原日期条目的正文逐条完整保留，13 条救回正文与原文一致。
 - `blog_liquid_qa.mjs`：81 passed / 0 failed，更新面板 5 条、合并后的首条标题与「最新」标记、滚动到末条、浅 / 深色与 320–1440 布局和无运行时异常全部通过。
 
+### 23:35　返回上一页时同步最新设置
+
+#### 需求
+
+两页之间设置的效果不同时，从一页返回上一页会看到旧页的旧外观。用户要求返回时以当前页的设置覆盖上一页，避免操作割裂感。
+
+#### 实现
+
+- 根因：浏览器后退命中 bfcache 时只恢复冻结的旧页，不会重跑 `boot()`；主题、字号、宽度与动效已写入共享的 localStorage，但旧页 DOM 和设置面板仍停留在离开时的值。
+- `src/assets/app.js`：在 `initPrefs()` 注册 `pageshow` 监听，仅 `event.persisted` 时重读 `blog-theme`、`blog-size`、`blog-width`、`blog-motion`，重新调用 `applyTheme(...)`、`applySize(...)`、`applyMotion(...)`、`applyWidth(...)`，随后 `syncSettingsUI()` 同步面板。非法或缺失主题回落到系统主题；宽度按既有规则只在文章页应用，不破坏列表页布局；滚动恢复和过渡遮罩的原有处理不变。
+- `UPDATE_INFO` 的 12-25 合并条目补充“返回时以最近一次的主题、字号、宽度与动效设置覆盖旧页”，仍保持五个日期、每天一条。
+
+#### 验证
+
+- `node --check src/assets/app.js`、`git diff --check` 通过；`node tools/build.mjs`：build ok 871.9 KB / 16 files。新产物：`assets/app.0b5fcfd3db325d75.js`、`assets/style.6770159c0f3018bf.css`、`assets/fonts/NotoSerifSC.121015eaff4925f1.woff2`。
+- 新增真实 Chrome CDP 回归 `blog_back_prefs_qa.mjs`：53 passed / 0 failed。首页改为深色 / 1.2× / 800px / 动效关，到文章页改为系统主题 / 1.5× / 1100px / 动效开，点返回箭头后 bfcache 标记仍在，同时首页的 DOM、设置面板与存储全部为新值；再从文章 B 把设置重置并返回文章 A，A 的旧深色 / 0.9× / 600px / 动效关被清除，随后浏览器后退回首页也保持默认值。普通整页重载仍能正常恢复最新偏好，0 运行时异常。
+- 既有回归：`blog_navigation_qa.mjs` 65 passed、`blog_navigation_qa_nostore.mjs` 65 passed、`blog_reload_qa.mjs` 12 passed、`blog_liquid_qa.mjs` 81 passed，均为 0 failed；bfcache 返回列表及滚动位置、过渡遮罩、液态玻璃面板和移动端布局未回归。
+
 ---
 
 ## 附：项目快照（早期记录）

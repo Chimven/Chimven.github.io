@@ -62,6 +62,35 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
   --bar-filter: blur(16px) saturate(140%) brightness(1.04);
   --bar-brd: rgba(84, 66, 48, .10);
 
+  /* Liquid Glass tokens：低不透明暖色玻璃 + 边缘折射后磨砂。
+     --lg-* 只服务于 .liquid 控件和弹层；--lg-frost-* 是拒绝/缺少折射时的磨砂退路。 */
+  --lg-tint-top: rgba(251,248,242,.56);
+  --lg-tint-bottom: rgba(251,248,242,.42);
+  --lg-tint-deep-top: rgba(251,248,242,.64);
+  --lg-tint-deep-bottom: rgba(251,248,242,.52);
+  --lg-gloss: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,.05) 34%, rgba(255,255,255,0) 58%, rgba(255,255,255,.06));
+  --lg-radial: radial-gradient(125% 95% at 18% 0%, rgba(255,255,255,.46), rgba(255,255,255,0) 58%);
+  --lg-frost: blur(14px) saturate(1.32) brightness(1.04) contrast(.98);
+  --lg-frost-sm: blur(7px) saturate(1.3) brightness(1.05);
+  --lg-frost-wide: blur(9px) saturate(1.28) brightness(1.04) contrast(.98);
+  --lg-frost-panel: blur(18px) saturate(1.28) brightness(1.04) contrast(.98);
+  --lg-border: rgba(255,255,255,.60);
+  --lg-edge-hi: rgba(255,255,255,.90);
+  --lg-edge-lo: rgba(80,58,36,.14);
+  --lg-shadow: 0 1px 2px rgba(70,48,26,.10), 0 12px 30px rgba(70,48,26,.15), 0 2px 6px rgba(70,48,26,.07);
+  --lg-shadow-panel: 0 2px 4px rgba(70,48,26,.08), 0 26px 64px rgba(70,48,26,.22), 0 6px 18px rgba(70,48,26,.10);
+  --lg-control-bg: rgba(255,255,255,.26);
+  --lg-control-hover: rgba(255,255,255,.44);
+  --lg-control-border: rgba(255,255,255,.45);
+  --lg-control-shadow: inset 0 1px 0 rgba(255,255,255,.66), inset 0 -1px 0 rgba(80,58,36,.08);
+  --lg-well-bg: rgba(80,58,36,.075);
+  --lg-well-shadow: inset 0 1px 3px rgba(80,58,36,.14), inset 0 -1px 0 rgba(255,255,255,.42);
+  --lg-ring: rgba(255,255,255,.88);
+  --lg-ring-dim: rgba(255,255,255,.26);
+  --lg-text-shadow: 0 1px 0 rgba(255,255,255,.38);
+  --lg-scrim: rgba(42,36,30,.16);
+  --lg-drawer-scrim: rgba(42,36,30,.28);
+
   /* 全站衬线：拉丁 Anthropic Serif → Times New Roman，中文思源宋体 → 宋体 */
   --serif: "Anthropic Serif", "Times New Roman", "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif;
   --sans: var(--serif);
@@ -102,6 +131,32 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
     --bar-glass: linear-gradient(180deg, rgba(28,26,24,.90), rgba(28,26,24,.78));
     --bar-filter: blur(16px) saturate(140%) brightness(1.04);
     --bar-brd: rgba(255, 255, 255, .07);
+    --lg-tint-top: rgba(46,42,38,.62);
+    --lg-tint-bottom: rgba(28,26,24,.48);
+    --lg-tint-deep-top: rgba(44,40,36,.70);
+    --lg-tint-deep-bottom: rgba(25,23,21,.58);
+    --lg-gloss: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 34%, rgba(255,255,255,0) 58%, rgba(255,255,255,.04));
+    --lg-radial: radial-gradient(125% 95% at 18% 0%, rgba(255,255,255,.15), rgba(255,255,255,0) 58%);
+    --lg-frost: blur(14px) saturate(1.3) brightness(.88) contrast(1.04);
+    --lg-frost-sm: blur(7px) saturate(1.3) brightness(.86) contrast(1.02);
+    --lg-frost-wide: blur(9px) saturate(1.25) brightness(.9) contrast(1.03);
+    --lg-frost-panel: blur(18px) saturate(1.28) brightness(.84) contrast(1.05);
+    --lg-border: rgba(255,255,255,.26);
+    --lg-edge-hi: rgba(255,255,255,.48);
+    --lg-edge-lo: rgba(0,0,0,.42);
+    --lg-shadow: 0 1px 2px rgba(0,0,0,.28), 0 14px 34px rgba(0,0,0,.36), 0 2px 7px rgba(0,0,0,.22);
+    --lg-shadow-panel: 0 2px 5px rgba(0,0,0,.30), 0 28px 70px rgba(0,0,0,.55), 0 8px 22px rgba(0,0,0,.34);
+    --lg-control-bg: rgba(255,255,255,.075);
+    --lg-control-hover: rgba(255,255,255,.14);
+    --lg-control-border: rgba(255,255,255,.13);
+    --lg-control-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(0,0,0,.26);
+    --lg-well-bg: rgba(0,0,0,.20);
+    --lg-well-shadow: inset 0 1px 3px rgba(0,0,0,.35), inset 0 -1px 0 rgba(255,255,255,.08);
+    --lg-ring: rgba(255,255,255,.62);
+    --lg-ring-dim: rgba(255,255,255,.10);
+    --lg-text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    --lg-scrim: rgba(0,0,0,.30);
+    --lg-drawer-scrim: rgba(0,0,0,.40);
   }
 }
 :root[data-theme="dark"] {
@@ -129,8 +184,34 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
   --links-glass: linear-gradient(135deg, rgba(28,26,24,.26), rgba(28,26,24,.16));
   --links-filter: blur(16px) saturate(140%) brightness(1.04);
   --bar-glass: linear-gradient(180deg, rgba(28,26,24,.90), rgba(28,26,24,.78));
-    --bar-filter: blur(16px) saturate(140%) brightness(1.04);
+  --bar-filter: blur(16px) saturate(140%) brightness(1.04);
   --bar-brd: rgba(255, 255, 255, .07);
+  --lg-tint-top: rgba(46,42,38,.62);
+  --lg-tint-bottom: rgba(28,26,24,.48);
+  --lg-tint-deep-top: rgba(44,40,36,.70);
+  --lg-tint-deep-bottom: rgba(25,23,21,.58);
+  --lg-gloss: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 34%, rgba(255,255,255,0) 58%, rgba(255,255,255,.04));
+  --lg-radial: radial-gradient(125% 95% at 18% 0%, rgba(255,255,255,.15), rgba(255,255,255,0) 58%);
+  --lg-frost: blur(14px) saturate(1.3) brightness(.88) contrast(1.04);
+  --lg-frost-sm: blur(7px) saturate(1.3) brightness(.86) contrast(1.02);
+  --lg-frost-wide: blur(9px) saturate(1.25) brightness(.9) contrast(1.03);
+  --lg-frost-panel: blur(18px) saturate(1.28) brightness(.84) contrast(1.05);
+  --lg-border: rgba(255,255,255,.26);
+  --lg-edge-hi: rgba(255,255,255,.48);
+  --lg-edge-lo: rgba(0,0,0,.42);
+  --lg-shadow: 0 1px 2px rgba(0,0,0,.28), 0 14px 34px rgba(0,0,0,.36), 0 2px 7px rgba(0,0,0,.22);
+  --lg-shadow-panel: 0 2px 5px rgba(0,0,0,.30), 0 28px 70px rgba(0,0,0,.55), 0 8px 22px rgba(0,0,0,.34);
+  --lg-control-bg: rgba(255,255,255,.075);
+  --lg-control-hover: rgba(255,255,255,.14);
+  --lg-control-border: rgba(255,255,255,.13);
+  --lg-control-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(0,0,0,.26);
+  --lg-well-bg: rgba(0,0,0,.20);
+  --lg-well-shadow: inset 0 1px 3px rgba(0,0,0,.35), inset 0 -1px 0 rgba(255,255,255,.08);
+  --lg-ring: rgba(255,255,255,.62);
+  --lg-ring-dim: rgba(255,255,255,.10);
+  --lg-text-shadow: 0 1px 2px rgba(0,0,0,.35);
+  --lg-scrim: rgba(0,0,0,.30);
+  --lg-drawer-scrim: rgba(0,0,0,.40);
 }
 
 * {
@@ -221,39 +302,62 @@ body {
 /* 背景光晕已移除，米白背景保持纯净不透明 */
 body::before, body::after { content: none; }
 
-/* ============ 统一超透磨砂玻璃：模糊 + 饱和 + 提亮 + 扫光 ============ */
+/* ============ Liquid Glass：低不透明玻璃 + 边缘折射（在前）+ 磨砂（在后） ============
+   基础规则只用磨砂，任何浏览器都能完整显示。app.js 的 initLiquidGlass() 检测
+   backdrop-filter 是否接受 SVG url()，成功后才注入位移贴图并给 <html> 加 .liquid-ok，
+   这时才把 --lg-refract 接到磨砂前面。位移贴图在中心是中性灰（零位移），
+   只在圆角边缘平滑弯折；中心保持清晰。
+   高光分为三层：顶部的柔和反光、1px 亮边、沿对角线的镜面环（::after）；
+   不再保留旧的无限/悬停扫光动画，减少合成开销。 */
 .liquid {
+  --lg-refract: url(#liquidLensCard);
+  --lg-blur: var(--lg-frost);
   position: relative;
-  background: var(--glass-bg);
-  backdrop-filter: var(--card-filter);
-  -webkit-backdrop-filter: var(--card-filter);
-  border: 1px solid var(--glass-brd);
-  box-shadow: var(--glass-shadow), var(--glass-rim);
+  background: var(--lg-radial), var(--lg-gloss), linear-gradient(180deg, var(--lg-tint-top), var(--lg-tint-bottom));
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-edge-hi), inset 0 -1px 0 var(--lg-edge-lo);
+  color: var(--text);
+  text-shadow: var(--lg-text-shadow);
   overflow: hidden;
   isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
 }
-/* 扫光改为「悬停点亮」一次性扫过，不再常驻 9s 无限循环：
-   .liquid 全带 backdrop-filter，常驻扫光每帧都要合成伪元素；滚动虽仍跑满 240Hz
-   （中位 4.2ms），但没有这份常驻合成开销更稳，鼠标移入才点亮，一次扫过反而更醒目。
-   （曾把滚动中 71ms 单帧归因于常驻扫光，复测证实那是顶栏玻璃首次停靠的图层创建，
-     与扫光无关——真正的修法见文件末尾「首次切换预热」） */
-.liquid::before {
-  content: ""; position: absolute; top: -60%; left: -70%;
-  width: 48%; height: 220%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.42), transparent);
-  transform: translateX(0) rotate(25deg); pointer-events: none;
-  opacity: 0;
+.liquid-sm { --lg-refract: url(#liquidLensSm); --lg-blur: var(--lg-frost-sm); }
+.liquid-pill { --lg-refract: url(#liquidLensPill); }
+.liquid-wide { --lg-refract: url(#liquidLensWide); --lg-blur: var(--lg-frost-wide); }
+.liquid-fine { --lg-refract: url(#liquidLensSm); --lg-blur: blur(6px) saturate(1.25) brightness(1.03); }
+.liquid-panel {
+  --lg-refract: url(#liquidLensPanel);
+  --lg-blur: var(--lg-frost-panel);
+  background: var(--lg-radial), var(--lg-gloss), linear-gradient(180deg, var(--lg-tint-deep-top), var(--lg-tint-deep-bottom));
+  box-shadow: var(--lg-shadow-panel), inset 0 1px 0 var(--lg-edge-hi), inset 0 -1px 0 var(--lg-edge-lo);
 }
-@media (hover: hover) and (pointer: fine) {
-  .fab:hover::before,
-  a.liquid:hover::before { animation: sheen 1.05s ease-out .05s 1 both; }
+html.liquid-ok .liquid {
+  -webkit-backdrop-filter: var(--lg-refract) var(--lg-blur);
+  backdrop-filter: var(--lg-refract) var(--lg-blur);
 }
-@keyframes sheen {
-  0%   { transform: translateX(0) rotate(25deg); opacity: 0; }
-  30%  { opacity: .55; }
-  100% { transform: translateX(427%) rotate(25deg); opacity: 0; }
+/* 沿左上/右下两个对角亮的镜面高光描边，环形由 content-box 遮罩挖空中心 */
+.liquid::after {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(from 135deg at 50% 50%,
+    var(--lg-ring-dim) 0deg, transparent 70deg, transparent 170deg,
+    var(--lg-ring) 180deg, transparent 250deg, transparent 350deg, var(--lg-ring-dim) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
 }
-@media (prefers-reduced-motion: reduce) { .liquid::before { animation: none; display: none; } }
+.liquid:focus-visible, .fab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
 
 /* 隐藏态暂停常驻无限动画：transition/animation 虽不耗 layout，120Hz 下每帧仍要
    tick + paint（color-flow 改 background-position 是纯 paint），不可见 = 零开销。
@@ -302,7 +406,7 @@ body[data-page="about"] .fab-settings { right: calc(var(--gutter) + 62px); }
 }
 .more-layer.show { visibility: visible; pointer-events: auto; transition: visibility 0s 0s; }
 .more-bd {
-  position: absolute; inset: 0; background: rgba(42, 36, 30, .10);
+  position: absolute; inset: 0; background: var(--lg-scrim);
   opacity: 0; transition: opacity .26s ease;
 }
 .more-layer.show .more-bd { opacity: 1; }
@@ -314,12 +418,6 @@ body[data-page="about"] .fab-settings { right: calc(var(--gutter) + 62px); }
   max-height: calc(100dvh - var(--more-top, calc(var(--safe-t) + 78px)) - 20px);
   display: flex; flex-direction: column;
   border-radius: 24px;
-  background: var(--sheet-glass);
-  -webkit-backdrop-filter: blur(20px) saturate(145%) brightness(var(--sheet-bright));
-  backdrop-filter: blur(20px) saturate(145%) brightness(var(--sheet-bright));
-  border: 1px solid var(--sheet-brd);
-  box-shadow: 0 1px 2px rgba(84,64,42,.08), 0 18px 50px rgba(84,64,42,.16), var(--glass-rim);
-  color: var(--text);
   opacity: 0; transform: translateY(-8px) scale(.96); transform-origin: top right;
   transition: opacity .2s ease, transform .28s cubic-bezier(.32,.72,0,1);
   overflow: hidden;
@@ -328,14 +426,16 @@ body[data-page="about"] .fab-settings { right: calc(var(--gutter) + 62px); }
 .more-body { min-height: 0; padding: 8px; overflow-y: auto; overscroll-behavior: contain; }
 #moreLayer [hidden] { display: none !important; }
 .more-item {
-  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 46px; padding: 10px;
-  border: 0; border-radius: 14px; background: transparent;
+  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 46px; padding: 9px;
+  border: 1px solid var(--lg-control-border); border-radius: 14px;
+  background: var(--lg-control-bg);
+  box-shadow: var(--lg-control-shadow);
   color: var(--text); font-family: var(--serif); font-size: 15px; font-weight: 600; line-height: 1.3;
   text-align: left; text-decoration: none;
-  cursor: pointer; transition: background .18s, transform .18s;
+  cursor: pointer; transition: background .18s, transform .18s, box-shadow .18s;
 }
-.more-item + .more-item { margin-top: 2px; }
-.more-item:hover { background: rgba(127,127,127,.10); }
+.more-item + .more-item { margin-top: 6px; }
+.more-item:hover { background: var(--lg-control-hover); }
 .more-item:active { transform: scale(.985); }
 .more-icon { flex: none; width: 20px; height: 20px; display: grid; place-items: center; color: var(--text-soft); }
 .more-icon svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -760,9 +860,6 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   display: inline-flex; align-items: center; gap: 7px;
   font-size: 12.5px; color: var(--text-soft);
   padding: 9px 16px; border-radius: 999px;
-  border: 1px solid var(--glass-brd); background: var(--glass-bg);
-  backdrop-filter: var(--card-filter); -webkit-backdrop-filter: var(--card-filter);
-  box-shadow: var(--glass-shadow), var(--glass-rim);
   cursor: pointer; transition: .18s; flex: none; white-space: nowrap;
 }
 .share-btn:hover { color: var(--text); }
@@ -773,9 +870,6 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   display: inline-flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; padding: 0; flex: none;
   border-radius: 50%;
-  border: 1px solid var(--glass-brd); background: var(--glass-bg);
-  backdrop-filter: var(--card-filter); -webkit-backdrop-filter: var(--card-filter);
-  box-shadow: var(--glass-shadow), var(--glass-rim);
   color: var(--text-soft);
   cursor: pointer; transition: .18s;
 }
@@ -820,10 +914,8 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   position: fixed; left: 50%; bottom: calc(var(--safe-b) + 18px);
   transform: translateX(-50%);
   display: flex; gap: 6px; z-index: 40;
-  background: var(--links-glass);
-  backdrop-filter: var(--links-filter); -webkit-backdrop-filter: var(--links-filter);
-  border: 1px solid var(--glass-brd); border-radius: 15px;
-  padding: 5px 8px; box-shadow: var(--glass-shadow), var(--glass-rim);
+  border-radius: 15px;
+  padding: 5px 8px;
   max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center;
 }
 .link-btn {
@@ -838,7 +930,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 /* ============ 集合页（左侧抽屉） ============ */
 .drawer-bd {
   position: fixed; inset: 0; z-index: 88;
-  background: rgba(42,36,30,.30); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  background: var(--lg-drawer-scrim); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   /* 关闭态必须 visibility:hidden：只写 opacity:0 的元素仍会每帧重做全屏模糊，
      软光栅下就是滚动卡顿的主因。visibility 延迟 .3s 切换以保留淡出动画。 */
   opacity: 0; visibility: hidden; pointer-events: none;
@@ -852,7 +944,6 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   position: fixed; top: 0; left: 0; bottom: 0; z-index: 90;
   width: min(88vw, 380px);
   border-radius: 0 26px 26px 0;   /* 左侧贴边，右侧倒圆角 */
-  background: var(--bg);
   box-shadow: none;               /* 收起时无阴影，避免向右投射到屏幕左边缘 */
   transform: translateX(-102%);
   visibility: hidden;   /* 收起态完全不绘制，移出屏幕的面板不吃合成/模糊开销 */
@@ -861,7 +952,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   padding: calc(var(--safe-t) + 30px) 24px calc(var(--safe-b) + 40px);
 }
 .drawer.show {
-  transform: none; box-shadow: 14px 0 48px rgba(60,45,30,.18); visibility: visible;
+  transform: none; box-shadow: var(--lg-shadow-panel), inset 0 1px 0 var(--lg-edge-hi), inset 0 -1px 0 var(--lg-edge-lo); visibility: visible;
   transition: transform .42s cubic-bezier(.32,.72,0,1), box-shadow .42s, visibility 0s 0s;
 }
 .drawer-title {
@@ -930,7 +1021,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
      实测每次打开固定产生 1 帧 83–116ms 的停顿（换成 brightness(1.01) 同样付费，
      说明成本来自整页读回而非模糊核）。13% 不透明度下的 2px 模糊用像素对比验证为
      不可见：去模糊前后均值差 0.12/255、99 分位 1/255。文字边缘 0.6% 像素有差。 */
-  position: absolute; inset: 0; background: rgba(42,36,30,.13);
+  position: absolute; inset: 0; background: var(--lg-scrim);
   opacity: 0; transition: opacity .3s;
 }
 .sheet.show .sheet-bd { opacity: 1; }
@@ -941,12 +1032,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   height: 40vh;                         /* 短卡片：视口高度 2/5 */
   display: flex; flex-direction: column;
   overflow: hidden;
-  /* 厚层玻璃：模糊更宽、阴影更稳，让面板文字在动态内容上保持清晰 */
-  background: var(--sheet-panel-glass);
-  backdrop-filter: blur(20px) saturate(145%) brightness(var(--sheet-bright));
-  -webkit-backdrop-filter: blur(20px) saturate(145%) brightness(var(--sheet-bright));
-  border: 1px solid var(--sheet-brd);
-  box-shadow: 0 1px 2px rgba(84,64,42,.08), 0 18px 50px rgba(84,64,42,.16), var(--glass-rim);
+  /* 材质来自 .liquid.liquid-panel：低不透明底 + 边缘折射 + 磨砂 + 两层高光/阴影 */
   transform: translateY(105%);                    /* 初始藏在屏幕下方 */
   transition: transform .44s cubic-bezier(.32,.72,0,1),
               height .42s cubic-bezier(.32,.72,0,1);
@@ -966,8 +1052,8 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 .sheet-close {
   width: 30px; height: 30px; border-radius: 50%; margin-top: -10px;  /* × 上移 */
   display: grid; place-items: center; cursor: pointer;
-  background: rgba(127,127,127,.09); border: 1px solid var(--line-soft);
 }
+.sheet-close:hover svg { stroke: var(--text); }
 .sheet-close svg { width: 15px; height: 15px; stroke: var(--text-soft); fill: none; stroke-width: 2; stroke-linecap: round; }
 .sheet-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* 只有长卡片（展开态）可滚动；短卡片隐藏溢出，不出现滚动条 */
@@ -1008,14 +1094,15 @@ body[data-page="post"] .wrap { transition: max-width .35s cubic-bezier(.32,.72,0
 .pill-group {
   position: relative;
   display: flex; gap: 4px; border-radius: 11px;
-  background: rgba(127,127,127,.07); padding: 4px;
+  background: var(--lg-well-bg); padding: 4px;
+  box-shadow: var(--lg-well-shadow);
 }
 /* 滑块：绝对定位，切换时平移过渡 */
 .pill-thumb {
   position: absolute; top: 4px; left: 0; height: calc(100% - 8px);
   border-radius: 9px; opacity: 0;
-  background: linear-gradient(135deg, #D4764E, #B85635);
-  box-shadow: 0 2px 8px rgba(180,86,53,.28);
+  background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 48%), linear-gradient(135deg, #D4764E, #B85635);
+  box-shadow: 0 2px 8px rgba(180,86,53,.28), inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(90,30,10,.22);
   transition: transform .32s cubic-bezier(.32,.72,0,1), width .32s cubic-bezier(.32,.72,0,1), opacity .2s;
   pointer-events: none;
 }
@@ -1029,17 +1116,18 @@ body[data-page="post"] .wrap { transition: max-width .35s cubic-bezier(.32,.72,0
 .pill.on { color: #fff; font-weight: 600; }
 .switch {
   width: 48px; height: 28px; border-radius: 999px; position: relative; flex: none;
-  background: rgba(127,127,127,.16);
+  background: var(--lg-well-bg);
+  box-shadow: var(--lg-well-shadow);
   transition: background .25s; cursor: pointer;
 }
 .switch::after {
   content: ""; position: absolute; top: 3px; left: 3px;   /* (28-22)/2=3 精确居中 */
   width: 22px; height: 22px; border-radius: 50%;
   background: linear-gradient(140deg, #fff, #EFEAE2);
-  box-shadow: 0 1px 4px rgba(0,0,0,.22);
+  box-shadow: 0 1px 4px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.9);
   transition: transform .25s cubic-bezier(.32,.72,0,1);
 }
-.switch.on { background: linear-gradient(135deg, #D4764E, #B85635); }
+.switch.on { background: linear-gradient(180deg, rgba(255,255,255,.25), rgba(255,255,255,0) 48%), linear-gradient(135deg, #D4764E, #B85635); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(90,30,10,.25), 0 2px 8px rgba(180,86,53,.2); }
 .switch.on::after { transform: translateX(20px); }   /* 3+20+22=45，左右各留 3px */
 /* 字号/宽度滑块（仿 effort 滑杆）：原生 range + 渐变填充，填充终点=滑块前缘
    交互与无障碍（方向键/触摸/读屏）全部由原生 range 提供，样式只做外观 */
@@ -1169,11 +1257,7 @@ body.motion-off *, body.motion-off *::before, body.motion-off *::after {
   .fab, .drawer, .drawer-bd, .sheet, .pager, .article-foot, .article-bar, .header-glass, .links { display: none !important; }
   body { background: #fff; }
   .liquid { background: none; border: none; box-shadow: none; backdrop-filter: none; }
-}
-/* 上/下篇卡片在正文流里：滚动时 backdrop 每帧变化，模糊半径对半砍 + 去 brightness */
-.pager .liquid {
-  backdrop-filter: blur(8px) saturate(150%);
-  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  .liquid::after { display: none; }
 }
 
 /* ============ 首次切换预热（配合 app.js warmGlassLayers） ============
@@ -1214,8 +1298,20 @@ body[data-page="post"].warm .article-bar-bg {
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   }
   .liquid, .share-btn, .dl-btn, .links, .article-bar-bg, .code-copy { border-color: var(--text) !important; }
-  .liquid::before { display: none; }
+  .liquid::after { display: none; }
+  .more-item { background: var(--bg) !important; border-color: var(--text) !important; box-shadow: none !important; }
   .header-glass > span { display: none; }
   .header-glass { background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 70%, transparent 100%) !important; }
   .more-bd, .sheet-bd { background: rgba(0,0,0,.40); }
+}
+
+/* ============ 可访问性：减少动态效果 ============
+   保留玻璃的静态高光和折射，只去掉动效；悬停上浮和抽屉/面板滑入都改成立即到位。 */
+@media (prefers-reduced-motion: reduce) {
+  .liquid, .fab, .sheet-panel, .drawer, .drawer-bd, .more-card, .more-bd, .more-item, .pill-thumb {
+    transition-duration: .01ms !important;
+    animation: none !important;
+  }
+  .fab:hover, .pager a:hover, .dl-btn:hover { transform: none !important; }
+  .fab:active { transform: scale(.94) !important; }
 }

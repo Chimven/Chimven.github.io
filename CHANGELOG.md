@@ -2415,3 +2415,27 @@ M.Chinven@outlook.com
 `blog_updates_sheet_test.mjs`：FAILS 0。用真实 CDP pointer / keyboard 覆盖 1440x900 浅色与深色、900 / 600 / 480 / 390 / 320 视口与 390x844、320x568 移动端：More 保持两行，6 条更新与最新标记、dialog ARIA、初始焦点与 Tab 焦点笼、Esc / 关闭按钮 / 背景关闭及焦点回还、重开回顶、内部滚动到末条、body 滚动锁、明暗新玻璃一致、More 保持原玻璃、无横向溢出、无 runtime exception。
 
 复看浅色 / 深色 / 390 / 320 截图：卡片文字清晰，背景不再干扰；移动端更新条目完整可滚。设置面板的关闭交互未改（仍为关闭按钮 / 背景；原未实现 Esc 关闭）。
+
+---
+
+## 2026-12-25 19:59 — 按钮、菜单与弹窗改用低不透明度折射液态玻璃
+
+### 需求
+
+按 Apple Liquid Glass 的原则重做全站按钮和弹窗：玻璃底要更通透、真的透出背后内容，圆角边缘有克制的凸透镜弯折，配细亮高光与柔和阴影；中心文字和图标始终保持清晰，浏览器不支持时平滑退回磨砂。
+
+### 实现
+
+- `src/assets/style.css`：默认、自动暗色、手动暗色三处成对加入 `--lg-*` token。浅色 tint 顶 / 底为 `.56/.42`、面板深底 `.64/.52`，暗色为 `.62/.48`、面板 `.70/.58`；`--lg-frost` / `-sm` / `-wide` / `-panel` 分别为 14/7/9/18px 模糊，暗色用 brightness 与对比度校正；另定义径向高光、顶部光泽、边框、外阴影、双层 inset 高光和文字阴影。
+- `.liquid` 改成三层背景（径向高光 + 顶部 gloss + 半透明 tint），加 1px 亮边、内外阴影与沿对角亮起的 1px conic 镜面环（`::after`，mask exclude 只留边缘）；旧的无限 / 悬停扫光动画与 `@keyframes sheen` 移除。新增 `.liquid-sm` / `.liquid-pill` / `.liquid-wide` / `.liquid-fine` / `.liquid-panel`，各用对应的折射滤镜和模糊。基础规则始终只有磨砂；仅 `html.liquid-ok .liquid` 才在 `backdrop-filter` 前接 `url(#liquidLens…)`（含 -webkit）。
+- `src/assets/app.js` 的 `initLiquidGlass()`：检测 `CSS.supports` 是否接受 SVG `url()` backdrop，支持时用 128×128 canvas 生成两张 PNG 位移贴图（圆形 R0=.64；p=4 超椭圆 R0=.76；中心通道中性、零位移，smoothstep 只在外圈升起），动态注入五个 filter（Card `.085` / Pill `.14` / Wide `.05` / Panel `.06` / Sm `.24`，canvas 与 `feImage` + `feDisplacementMap` R/G 通道）。两张贴图都解码成功才在 rAF 加 `html.liquid-ok`；检测失败或解码失败就保持纯磨砂。已新增 `.liquid:focus-visible, .fab:focus-visible` 的 accent 焦点圈。
+- 应用范围：设置面板、更新卡片、集合抽屉、更多卡片及三个关闭按钮；文章页下载 / 分享、上下篇分页、代码块复制、关于页链接条。`.more-item` 用半透明控件底、细边、顶部高光与 6px 间距；`pill-group` / `switch` 的 well、滑块与开关改为 inset 高光和渐变。移除 `.share-btn` / `.dl-btn` / `.links` / `.drawer` / `.sheet-panel` 的旧不透明背景和重复模糊，遮罩改用 `--lg-scrim`；删除旧的 `.pager .liquid` 半模糊覆盖。
+- 无障碍：`prefers-contrast: more` 时 `.liquid` 用实底、无 blur、实色描边、隐藏镜面环，`.more-item` 同步实底；`prefers-reduced-motion: reduce` 时液态控件与面板过渡缩到 `.01ms`、取消动画和悬停位移（保留 FAB active 的轻 scale），静态玻璃材质和折射保留。
+- `UPDATE_INFO`：新增首条「按钮与弹窗改用折射液态玻璃」，原「更新信息改为独立卡片」条删去已不成立的高不透明度表述；更新面板共 7 条，首条带最新标记。
+
+### 验证
+
+- `node tools/build.mjs`：build ok 865.8 KB / 16 files；`assets/style.0968158b66fea7ad.css`（46.0 KB）、`assets/app.f3f45b0c70833c71.js`（63.1 KB）、`assets/fonts/NotoSerifSC.5603f365efc530fd.woff2`、`assets/fonts/AnthropicSerif.8f04da9d6feccbd0.woff2`。`node --check src/assets/app.js`、`git diff --check` 通过。
+- `blog_liquid_qa.mjs`：81 passed / 0 failed。真实 CDP 输入：首页用 mouseWheel 从封面进入列表（封面态 FAB 按设计隐藏），再用鼠标指针与键盘操作；覆盖 1440×900 浅 / 深色、390×844 与 320×568 窄屏、about 与带代码块的文章页。检查五个 SVG filter 和 PNG 位移图、各液态类的 lens / 模糊、设置 / 更多 / 更新 / 抽屉真实打开与关闭、点背景与 Esc、更新面板焦点笼与滚到最后一条、更新文案、无横向溢出、无 runtime exception / console error。
+- 回退与偏好：去掉 `liquid-ok` 后 FAB 自动退回 `blur(14px)`、加回后恢复 lens；`prefers-contrast: more` 的实底 / 无 blur / 无镜环通过；`prefers-reduced-motion: reduce` 的过渡耗时与无位移通过。复制按钮用真实点击后显示 done 与「已复制」。
+- 截图复核：桌面浅 / 深色、390 / 320 的设置、更新、抽屉与桌面 more / about / post；条纹与去模糊隔离测试确认边缘确有位移弯折、中心不弯，正常模糊与 tint 下文字 / 图标对比清晰。

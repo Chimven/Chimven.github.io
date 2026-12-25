@@ -29,7 +29,7 @@ function mdToHtml(src) {
   let text = String(src || '').replace(/\r\n/g, '\n')
   text = text.replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
     const i = blocks.length
-    const copyBtn = '<button class="code-copy" type="button" aria-label="复制代码" title="复制代码"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>'
+    const copyBtn = '<button class="code-copy liquid liquid-fine" type="button" aria-label="复制代码" title="复制代码"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>'
     blocks.push(`<div class="code-block"><span class="code-lang" aria-hidden="true">${esc(langTag(lang))}</span>${copyBtn}<pre><code data-lang="${esc(lang)}">${esc(code.replace(/\n$/, ''))}</code></pre></div>`)
     return `\u0000BLOCK${i}\u0000`
   })
@@ -248,7 +248,7 @@ function buildChrome() {
   const bd = document.createElement('div')
   bd.className = 'drawer-bd'; bd.id = 'drawerBd'
   const drawer = document.createElement('aside')
-  drawer.className = 'drawer'; drawer.id = 'drawer'
+  drawer.className = 'drawer liquid liquid-panel'; drawer.id = 'drawer'
   drawer.innerHTML = `
     <a class="drawer-title" id="drawerTitle" href="index.html">Chimven的博客</a>
     <section class="drawer-sec">
@@ -269,11 +269,11 @@ function buildChrome() {
   sheet.className = 'sheet'; sheet.id = 'settingsSheet'
   sheet.innerHTML = `
     <div class="sheet-bd" id="settingsBd"></div>
-    <div class="sheet-panel liquid" id="sheetPanel">
+    <div class="sheet-panel liquid liquid-panel" id="sheetPanel">
       <div class="sheet-bar" id="sheetBar">
         <span class="drag-handle"></span>
         <h3>设置</h3>
-        <button class="sheet-close" id="btnCloseSettings" aria-label="关闭">
+        <button class="sheet-close liquid liquid-sm" id="btnCloseSettings" aria-label="关闭">
           <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
@@ -323,7 +323,8 @@ function buildChrome() {
 
 /* ---------- 更多：右上角的玻璃卡片 ---------- */
 const UPDATE_INFO = [
-  { date: '2026-12-25', title: '更新信息改为独立卡片', text: '点击「更多 → 更新信息」后，以与设置同款的独立卡片展示：日期、标题、正文分层，首条带「最新」标记，可滚动查看全部。设置卡片同步改用高不透明度的奶油玻璃底，背景不再干扰文字。' },
+  { date: '2026-12-25', title: '按钮与弹窗改用折射液态玻璃', text: '全站的按钮、胶囊、更多菜单、设置 / 更新卡片与集合抽屉，都换成了低不透明度的液态玻璃：边缘轻轻弯折背后的内容，配以细亮高光和柔和阴影，文字与图标保持清晰。浏览器不支持时自动退回磨砂。' },
+  { date: '2026-12-25', title: '更新信息改为独立卡片', text: '点击「更多 → 更新信息」后，以与设置同款的独立卡片展示：日期、标题、正文分层，首条带「最新」标记，可滚动查看全部。' },
   { date: '2026-12-25', title: '渐进模糊、玻璃与更多菜单', text: '首页列表顶部改为四层渐进模糊的滚动边缘；按 Apple HIG 重做玻璃高光、内描边与阴影，并在增强对比度模式下自动降级为实色。右上角「更多」与设置按钮交换，成为简洁的三点菜单，更多卡片收窄至约三枚按钮宽，更新信息图标改为小写 i。' },
   { date: '2026-12-22', title: '相簿上线公告', text: '置顶相簿入口，发布《「Chimven 的相簿」上线公告》，并将标题改为全称。' },
   { date: '2026-12-21', title: '补齐站点图标与 Web App Manifest', text: '补齐手机端 favicon、apple-touch-icon 与 Web App Manifest。' },
@@ -338,7 +339,7 @@ function buildMoreMenu(trigger) {
   layer.className = 'more-layer'; layer.id = 'moreLayer'
   layer.innerHTML = `
     <div class="more-bd" id="moreBd" aria-hidden="true"></div>
-    <div class="more-card liquid" id="moreCard" role="dialog" aria-modal="true" aria-label="更多" tabindex="-1">
+    <div class="more-card liquid liquid-panel" id="moreCard" role="dialog" aria-modal="true" aria-label="更多" tabindex="-1">
       <div class="more-body" id="moreMenu">
         <a class="more-item" id="moreAboutLink" href="about.html">
           <span class="more-icon" aria-hidden="true">${ICONS.book}</span><span class="more-label">关于页</span>
@@ -420,10 +421,10 @@ function initUpdatesSheet() {
     : '<p class="updates-empty">暂无更新。</p>'
   sheet.innerHTML = `
     <div class="sheet-bd" id="updatesBd"></div>
-    <div class="sheet-panel liquid" id="updatesPanel" role="dialog" aria-modal="true" aria-labelledby="updatesTitle" tabindex="-1">
+    <div class="sheet-panel liquid liquid-panel" id="updatesPanel" role="dialog" aria-modal="true" aria-labelledby="updatesTitle" tabindex="-1">
       <div class="sheet-bar">
         <h3 id="updatesTitle">更新信息</h3>
-        <button class="sheet-close" id="btnCloseUpdates" type="button" aria-label="关闭更新信息">
+        <button class="sheet-close liquid liquid-sm" id="btnCloseUpdates" type="button" aria-label="关闭更新信息">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
@@ -771,17 +772,17 @@ function renderPost(data) {
     </header>
     <article class="prose fade-in" style="animation-delay:.05s">${mdToHtml(post.content)}</article>
     <footer class="article-foot">
-      <button class="dl-btn" id="dlBtn" aria-label="下载本文的 Markdown 文件" title="下载 Markdown">
+      <button class="dl-btn liquid liquid-sm" id="dlBtn" aria-label="下载本文的 Markdown 文件" title="下载 Markdown">
         <svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 20h16"/></svg>
       </button>
-      <button class="share-btn" id="shareBtn">
+      <button class="share-btn liquid liquid-pill" id="shareBtn">
         <svg viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 15V3M8 7l4-4 4 4"/></svg>
         分享这篇文章
       </button>
     </footer>
     ${(prev || next) ? `<nav class="pager">
-      ${prev ? `<a class="liquid" href="post.html?slug=${encodeURIComponent(prev.slug)}"><div class="lbl">上一篇</div><div class="ttl">${esc(prev.title)}</div></a>` : '<span></span>'}
-      ${next ? `<a class="liquid next" href="post.html?slug=${encodeURIComponent(next.slug)}"><div class="lbl">下一篇</div><div class="ttl">${esc(next.title)}</div></a>` : '<span></span>'}
+      ${prev ? `<a class="liquid liquid-wide" href="post.html?slug=${encodeURIComponent(prev.slug)}"><div class="lbl">上一篇</div><div class="ttl">${esc(prev.title)}</div></a>` : '<span></span>'}
+      ${next ? `<a class="liquid liquid-wide next" href="post.html?slug=${encodeURIComponent(next.slug)}"><div class="lbl">下一篇</div><div class="ttl">${esc(next.title)}</div></a>` : '<span></span>'}
     </nav>` : ''}`
 
   // 下载 Markdown：posts.json 的 content 即原始 md，前面补一级标题后落盘
@@ -844,7 +845,7 @@ function renderAbout(data) {
     <div class="about-body fade-in" style="animation-delay:.06s">
       <div class="prose">${mdToHtml(site.about || '这里还没有内容。')}</div>
     </div>
-    ${(site.links || []).length ? `<div class="links">${site.links.map((l) => `
+    ${(site.links || []).length ? `<div class="links liquid liquid-wide">${site.links.map((l) => `
       <a class="link-btn" href="${esc(l.url)}" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg>
         ${esc(l.label)}
@@ -1173,9 +1174,95 @@ function warmGlassLayers() {
   setTimeout(run, page === 'home' ? 1050 : 700)
 }
 
+/* ---------- Liquid Glass：运行时注入边缘折射贴图 ----------
+   CSS 的基础材质只是半透明磨砂。这里检测 backdrop-filter 是否接受 SVG url()，
+   只在支持时生成位移贴图并挂上 <html class="liquid-ok">，让 .liquid 的元素在磨砂前
+   加一层只在边缘弯折的透镜。贴图 128×128：中心严格中性灰（零位移），圆角内沿
+   R0 外以 smoothstep 升起，法线方向决定弯折方向。圆形按钮用圆、胶囊和大卡片用
+   超椭圆。五个滤镜共享两张贴图，scale 按部件大小分别给出，中心采样不动所以清晰。
+   不支持或生成失败时什么都不挂，元素留在基础磨砂，不会出现无背景的透明玻璃。 */
+function initLiquidGlass() {
+  const root = document.documentElement
+  if (root.classList.contains('liquid-ok')) return
+  if (!(CSS.supports('backdrop-filter', 'url(#liquidLensCard)') || CSS.supports('-webkit-backdrop-filter', 'url(#liquidLensCard)'))) return
+  const NS = 'http://www.w3.org/2000/svg'
+  const XLINK = 'http://www.w3.org/1999/xlink'
+  const size = 128
+  const makeMap = (circular) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return ''
+    const image = ctx.createImageData(size, size)
+    const data = image.data
+    const R0 = circular ? .64 : .76
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const nx = (x + .5) / size * 2 - 1
+        const ny = (y + .5) / size * 2 - 1
+        // 超椭圆（p=4）贴合圆角矩形；内圈以内 u=0，通道恰好 127.5 → 零位移
+        const r = circular ? Math.hypot(nx, ny) : Math.pow(Math.abs(nx) ** 4 + Math.abs(ny) ** 4, .25)
+        const u = Math.max(0, Math.min(1, (r - R0) / (1 - R0)))
+        const e = u * u * (3 - 2 * u)
+        const i = (y * size + x) * 4
+        data[i] = Math.round((.5 + .5 * nx * e) * 255)
+        data[i + 1] = Math.round((.5 + .5 * ny * e) * 255)
+        data[i + 2] = 128
+        data[i + 3] = 255
+      }
+    }
+    ctx.putImageData(image, 0, 0)
+    return canvas.toDataURL('image/png')
+  }
+  let roundMap, softMap
+  try { roundMap = makeMap(true); softMap = makeMap(false) } catch (e) { return }
+  if (!roundMap || !softMap) return
+  const svg = document.createElementNS(NS, 'svg')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('focusable', 'false')
+  svg.setAttribute('width', '0')
+  svg.setAttribute('height', '0')
+  // 不能 display:none（部分浏览器不加载其中的滤镜）；用 0 尺寸留在文档流外
+  svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none'
+  const defs = document.createElementNS(NS, 'defs')
+  svg.appendChild(defs)
+  const filters = [
+    ['liquidLensCard', softMap, .085],
+    ['liquidLensPill', softMap, .14],
+    ['liquidLensWide', softMap, .05],
+    ['liquidLensPanel', softMap, .06],
+    ['liquidLensSm', roundMap, .24],
+  ]
+  for (const [id, map, scale] of filters) {
+    const filter = document.createElementNS(NS, 'filter')
+    for (const [k, v] of Object.entries({ id, x: '-15%', y: '-15%', width: '130%', height: '130%', filterUnits: 'objectBoundingBox', primitiveUnits: 'objectBoundingBox', 'color-interpolation-filters': 'sRGB' })) filter.setAttribute(k, v)
+    const img = document.createElementNS(NS, 'feImage')
+    for (const [k, v] of Object.entries({ x: '0', y: '0', width: '1', height: '1', preserveAspectRatio: 'none', result: 'map' })) img.setAttribute(k, v)
+    img.setAttribute('href', map)
+    img.setAttributeNS(XLINK, 'xlink:href', map)
+    const disp = document.createElementNS(NS, 'feDisplacementMap')
+    for (const [k, v] of Object.entries({ in: 'SourceGraphic', in2: 'map', scale: String(scale), xChannelSelector: 'R', yChannelSelector: 'G' })) disp.setAttribute(k, v)
+    filter.append(img, disp)
+    defs.appendChild(filter)
+  }
+  document.documentElement.appendChild(svg)
+  // 两张贴图都解码成功才启用折射；否则保持基础磨砂
+  const loaded = [roundMap, softMap].map((src) => new Promise((resolve) => {
+    const im = new Image()
+    im.onload = () => resolve(true)
+    im.onerror = () => resolve(false)
+    im.src = src
+  }))
+  Promise.all(loaded).then((done) => {
+    if (!done.every(Boolean)) return
+    requestAnimationFrame(() => root.classList.add('liquid-ok'))
+  })
+}
+
 async function boot() {
   const page = document.body.dataset.page
   initPrefs()
+  initLiquidGlass()
   initPageTransitions()
   buildChrome()
   initDrawer()

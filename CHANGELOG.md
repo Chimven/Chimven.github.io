@@ -2369,3 +2369,23 @@ M.Chinven@outlook.com
 - `blog_more_simple_test.mjs`：ALL PASSED（桌面浅 / 深、320–1440 六个宽度；菜单 288px、5 条更新、滚到底、无 console error）。
 - `blog_fab_swap_test.mjs`：ALL PASSED（首页 / 文章页 More 在 Settings 左，Tab 顺序 More → Settings，About 页仍是 Settings 左 / About 右）。
 - 视觉 / 计算样式（Chrome 159 headless，1440×900、390×844）：默认态 header 四层 `blur(24/14/6/2px)` 均生效、`.liquid` 为 `blur(18px) saturate(145%) brightness(1.04) contrast(1.02)`；模拟 `prefers-contrast: more` 时实色 / 描边生效；滚动到第一篇文章 title 在 y≈189 时可见渐变虚化。浅色、深色、移动端截图均复查。
+
+---
+
+## 2026-12-25 19:20 — 更多卡片收紧到约三枚按钮宽，更新信息图标改为小写 i
+
+### 需求
+- 「更新信息的 logo，应该是个 i」：把圆形 info 图标里的感叹号改成小写 i。
+- 「更多的这个卡片里面，它的宽度只要三个左右的按钮直径就行了，现在这个太大了，字也相应放小一点」。
+
+### 实现
+- `src/assets/app.js` 的 `ICONS.info` 把 `M12 7.5v6`（长竖线）与底部 `M12 16.6v.2` 换成上部圆点 `M12 7.4v.2` + 下部短竖 `M12 11v5.5`，圆环保留，得到标准的 ⓘ。
+- `src/assets/style.css`：`.more-card` 宽 288→144px（约 3×46px 悬浮按钮直径），圆角 28→24；`.more-body` padding 12→8；`.more-item` font 19→15px、padding 20px 16px→10px、gap 15→9、min-height 46px（仍满足 44px+ 的触控高度），圆角 18→14；图标 24→20、SVG 22→19；`.more-updates` 与返回按钮的字号和 padding 同步收紧（返回按钮 16→14px）。
+- 144px 下原来的「42px 日期列 + 正文」两列会把正文挤成每行约 5 字，`.more-list li` 改成单列：日期整行在上、正文 12px 在下（原 13px）；`time` 11.5→10.5px；`li` padding 13→9。六种宽度实测更新信息仍可滚动到最后一条。
+- 更新信息 12-25 的文案补上「更多卡片收窄至约三枚按钮宽，更新信息图标改为小写 i」。
+
+### 验证
+- `node tools/build.mjs`：849.6 KB / 16 files，`style.deb806878147e611.css`、`app.30930ab3c0a60fa3.js`、`fonts/NotoSerifSC.1538e41b5890707e.woff2`。
+- `blog_more_simple_test.mjs`：ALL PASSED — 菜单与更新信息宽均 144px，菜单字号 15px，每行高 46px，更新信息 SVG 包含点（`M12 7.4v.2`）在上、短竖（`M12 11v5.5`）在下的 i；六种宽度 + 深色下标题避让、无横向溢出、可滚到末条更新、无运行时异常。
+- `blog_fab_swap_test.mjs`：ALL PASSED（旧的 288px 菜单宽断言更新为 144px 后，按钮顺序 / Tab / 关于页检查保持通过）。`blog_glass_visual_test_v2.mjs`：ALL PASSED（滚动边缘与玻璃相关样式无回归）。
+- 放大截图复查 ⓘ 图标与 15px 菜单文字清晰；桌面浅 / 深色、900 / 390 / 320 宽度截图均通过视觉检查。

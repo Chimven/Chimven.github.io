@@ -352,6 +352,35 @@ body[data-page="home"].view-list .wrap { max-width: var(--measure); }
 /* 标题独立在上，文章简录推到屏幕下半部 */
 body[data-page="home"].view-list .posts { max-width: none; margin: 0 auto; padding-top: clamp(180px, 42vh, 420px); }
 
+/* 首页列表态顶部玻璃蒙版：层级夹在文章列表(10)与博客名(30)之间。
+   固定定位让 article 简录从下方滚过时被高斯模糊，标题/按钮始终清晰；
+   纵向+横向 mask 相交，底边与两侧渐隐，不出现一条硬玻璃边。 */
+.header-glass {
+  position: fixed; inset: 0 0 auto 0; z-index: 20;
+  height: clamp(220px, 34vh, 480px);
+  pointer-events: none;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(155%) brightness(1.04);
+  backdrop-filter: blur(20px) saturate(155%) brightness(1.04);
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 0%, #000 54%, rgba(0,0,0,.82) 70%, rgba(0,0,0,.4) 86%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 min(48px, 7vw), #000 calc(100% - min(48px, 7vw)), transparent 100%);
+  mask-image:
+    linear-gradient(to bottom, #000 0%, #000 54%, rgba(0,0,0,.82) 70%, rgba(0,0,0,.4) 86%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 min(48px, 7vw), #000 calc(100% - min(48px, 7vw)), transparent 100%);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+  opacity: 0; visibility: hidden;
+  transition: opacity .5s ease, visibility 0s .5s;
+}
+body[data-page="home"].view-list .header-glass {
+  opacity: 1; visibility: visible;
+  transition: opacity .6s ease .12s, visibility 0s 0s;
+}
+body[data-page="home"].snap-back .header-glass { opacity: 0; visibility: hidden; transition: none; }
+@media (prefers-reduced-motion: reduce) { .header-glass { transition-duration: .01ms !important; } }
+
 /* ============ 多语言问候：苹果发布会式 · 流动金光 ============ */
 /* 文字背后的柔光晕，随整体呼吸 */
 .greeting::before {
@@ -1033,7 +1062,7 @@ body.motion-off *, body.motion-off *::before, body.motion-off *::after {
   .prose { font-size: calc(18.5px * var(--fs, 1)); }
 }
 @media print {
-  .fab, .drawer, .drawer-bd, .sheet, .pager, .article-foot, .article-bar, .links { display: none !important; }
+  .fab, .drawer, .drawer-bd, .sheet, .pager, .article-foot, .article-bar, .header-glass, .links { display: none !important; }
   body { background: #fff; }
   .liquid { background: none; border: none; box-shadow: none; backdrop-filter: none; }
 }
@@ -1063,6 +1092,9 @@ body[data-page="home"].warm .posts {
 body[data-page="home"].warm .fab {
   opacity: .004 !important; visibility: visible !important;
   transform: none !important; transition: none !important;
+}
+body[data-page="home"].warm .header-glass {
+  opacity: .004 !important; visibility: visible !important; transition: none !important;
 }
 body[data-page="post"].warm .article-bar-bg {
   opacity: .004 !important; visibility: visible !important; transition: none !important;

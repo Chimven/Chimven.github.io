@@ -36,6 +36,8 @@ svg:not([width]) { max-width: 24px; max-height: 24px; }
   --accent: #C4633F;
   --line: rgba(0, 0, 0, .09);
   --line-soft: rgba(0, 0, 0, .05);
+  /* 首页共享标题的纵坐标：标题、列表首屏留白、顶部模糊蒙版核心共用同一基准 */
+  --home-title-top: clamp(96px, 14vh, 140px);
 
   /* 液态玻璃：径向高光 + 低透明度玻璃底，光学模糊/亮度调节与边缘内高光分层。
      Apple HIG「regular」材质用模糊与亮度调节保可读性，不靠过曝提亮；
@@ -375,6 +377,9 @@ body.view-list .greeting::before { animation-play-state: paused; }
   width: 46px; height: 46px; border-radius: 50%;
   display: grid; place-items: center;
   padding: 0; cursor: pointer;
+  /* iOS WKWebView 曾把 <button> 的匿名内容盒垂直居中算偏；图标改用绝对定位居中，
+     不再依赖按钮自身的 grid/flex 对齐，外观与命中区保持一致。 */
+  -webkit-appearance: none; appearance: none; line-height: 0;
   z-index: 70;
   opacity: 1; transform: none;
   transition: opacity .5s ease, transform .5s cubic-bezier(.32,.72,0,1), box-shadow .2s, visibility 0s 0s;
@@ -389,6 +394,7 @@ body.snap-back .fab { transition: none; opacity: 0; visibility: hidden; }   /* �
 body[data-page="home"].view-cover .fab:hover { transform: translateY(-12px) scale(.86); }
 .fab:active { transform: scale(.93); }
 .fab svg {
+  position: absolute; inset: 0; margin: auto; display: block;
   width: 19px; height: 19px; stroke: var(--text); fill: none;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
@@ -413,9 +419,12 @@ body[data-page="about"] .fab-settings { right: calc(var(--gutter) + 62px); }
 .more-card {
   position: absolute; right: var(--gutter);
   width: min(144px, calc(100vw - var(--gutter) * 2)); /* 约 3 × 46px 悬浮按钮直径 */
-  top: var(--more-top, calc(var(--safe-t) + 78px));
-  max-height: calc(100vh - var(--more-top, calc(var(--safe-t) + 78px)) - 20px);
-  max-height: calc(100dvh - var(--more-top, calc(var(--safe-t) + 78px)) - 20px);
+  /* 紧接右侧按钮下缘 10px：按钮 top=safe+18、高 46 → 底边 safe+64。
+     手机竖屏用下方两条媒体查询收窄卡片，让它在标题右侧的窄列内锚定；
+     只有窄到标题右侧实在放不下 96px 时，才由 JS 兜底移到标题下方。 */
+  top: var(--more-top, calc(var(--safe-t) + 74px));
+  max-height: calc(100vh - var(--safe-t) - 74px - 20px);
+  max-height: calc(100dvh - var(--safe-t) - 74px - 20px);
   display: flex; flex-direction: column;
   border-radius: 24px;
   opacity: 0; transform: translateY(-8px) scale(.96); transform-origin: top right;
@@ -437,9 +446,26 @@ body[data-page="about"] .fab-settings { right: calc(var(--gutter) + 62px); }
 .more-item + .more-item { margin-top: 6px; }
 .more-item:hover { background: var(--lg-control-hover); }
 .more-item:active { transform: scale(.985); }
-.more-icon { flex: none; width: 20px; height: 20px; display: grid; place-items: center; color: var(--text-soft); }
-.more-icon svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.more-label { display: block; min-width: 0; }
+.more-icon { flex: none; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; line-height: 0; color: var(--text-soft); }
+.more-icon svg { display: block; width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* 手机竖屏：标题「Chimven 的博客」固定约 234px 宽、左缘 20px，右侧给菜单的列
+   不足 144px。不把卡片推到标题下方，而是收窄到标题右侧的列内；右缘仍与设置
+   按钮右缘对齐，纵向仍紧贴按钮下缘 10px。极窄屏（≤369px 左右）才由 JS 下移。 */
+@media (max-width: 459px) and (min-width: 386px) {
+  .more-card { width: 108px; border-radius: 20px; }
+  .more-body { padding: 6px; }
+  .more-item { padding: 8px 7px; gap: 6px; font-size: 12.5px; border-radius: 12px; }
+  .more-icon { width: 17px; height: 17px; }
+  .more-icon svg { width: 16px; height: 16px; }
+}
+@media (max-width: 385px) {
+  .more-card { width: 96px; border-radius: 20px; }
+  .more-body { padding: 6px; }
+  .more-item { padding: 8px 5px; gap: 4px; font-size: 12px; border-radius: 12px; }
+  .more-icon { width: 14px; height: 14px; }
+  .more-icon svg { width: 14px; height: 14px; }
+}
+.more-label { display: block; min-width: 0; white-space: nowrap; }
 .more-card:focus, .more-card:focus-visible { outline: none; }
 .more-item:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
@@ -457,7 +483,7 @@ main { display: block; min-height: 100vh; }
 /* 去程（封面→列表）：先上移（竖 .5s 先走），再左移（横 .2s 延迟 .5s） */
 .title-x {
   position: fixed; z-index: 30;
-  left: var(--gutter); top: clamp(96px, 14vh, 140px);   /* 列表态基准位置 */
+  left: var(--gutter); top: var(--home-title-top);   /* 列表态基准位置 */
   transform: none;
   transition: transform .2s cubic-bezier(.4,0,.2,1) .5s;   /* 横：后走 */
 }
@@ -506,7 +532,7 @@ body.view-list .greeting { opacity: 0; pointer-events: none; visibility: hidden;
 body[data-page="home"] main {
   position: relative; z-index: 10;
   min-height: 100vh;
-  padding-top: clamp(96px, 14vh, 140px);
+  padding-top: var(--home-title-top);
   /* 封面态用负向位移：向上溢出不撑大文档 scrollHeight（正向 6% 曾撑大 body 产生假滚动条） */
   opacity: 0; transform: translateY(-4%);
   transition: opacity .7s ease, transform .7s cubic-bezier(.32,.72,0,1), visibility 0s .5s;
@@ -524,44 +550,43 @@ body[data-page="home"].view-list .posts { max-width: none; margin: 0 auto; paddi
 
 /* 首页列表态的滚动边缘效果（Apple HIG scroll edge effect）。
    层级夹在文章列表(10)与博客名(30)之间：标题/按钮始终清晰，列表文字从下方
-   向模糊区滚动时被渐进虚化，并在底端自然消隐。Apple 的 soft 样式要求
-   模糊强度从上到下递减，因此不再用「整块 20px 模糊 + 整体 fade」——
-   后者只是把同一层模糊整体减淡，会在渐隐带留下发灰的重影。
-   四层 backdrop-filter 分别覆盖不同纵深，各自用 mask 向下衰减；叠加后的
-   模糊半径从顶部约 28px 连续降到 0。只保留纯 blur，不叠玻璃底色或亮度滤镜。 */
+   向模糊区滚动时被渐进虚化，并在底端自然消隐。参考相簿经验：整段标题区域
+   保持 100% 模糊，核心下方只留一小段平滑渐隐，避免旧版四层模糊在标题高度
+   上已衰减到只剩 4–6px。单层 26px 高斯模糊 + 64–70% 底色，既压住穿过标题的正文，
+   也把合成层从四层减到一层；核心高度直接由标题基准线与字号推导。 */
 .header-glass {
+  --veil-title-size: clamp(28px, 7vw, 46px);
+  --veil-core: calc(var(--home-title-top) + var(--veil-title-size) * 1.22 + clamp(12px, 2.4vh, 24px));
+  --veil-fade: clamp(24px, 3.5vh, 36px);
   position: fixed; inset: 0 0 auto 0; z-index: 20;
-  height: clamp(220px, 36vh, 440px);
+  height: calc(var(--veil-core) + var(--veil-fade));
   pointer-events: none;
-  background: transparent;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--bg) 70%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 56%, transparent) 58%,
+    color-mix(in srgb, var(--bg) 26%, transparent) calc(100% - var(--veil-fade)),
+    transparent 100%);
+  -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--veil-fade)),
+    rgba(0,0,0,.96) calc(100% - var(--veil-fade) * .875),
+    rgba(0,0,0,.84) calc(100% - var(--veil-fade) * .75),
+    rgba(0,0,0,.68) calc(100% - var(--veil-fade) * .625),
+    rgba(0,0,0,.5) calc(100% - var(--veil-fade) * .5),
+    rgba(0,0,0,.32) calc(100% - var(--veil-fade) * .375),
+    rgba(0,0,0,.16) calc(100% - var(--veil-fade) * .25),
+    rgba(0,0,0,.04) calc(100% - var(--veil-fade) * .125),
+    transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--veil-fade)),
+    rgba(0,0,0,.96) calc(100% - var(--veil-fade) * .875),
+    rgba(0,0,0,.84) calc(100% - var(--veil-fade) * .75),
+    rgba(0,0,0,.68) calc(100% - var(--veil-fade) * .625),
+    rgba(0,0,0,.5) calc(100% - var(--veil-fade) * .5),
+    rgba(0,0,0,.32) calc(100% - var(--veil-fade) * .375),
+    rgba(0,0,0,.16) calc(100% - var(--veil-fade) * .25),
+    rgba(0,0,0,.04) calc(100% - var(--veil-fade) * .125),
+    transparent 100%);
   opacity: 0; visibility: hidden;
   transition: opacity .5s ease, visibility 0s .5s;
-}
-.header-glass > span {
-  position: absolute; inset: 0;
-  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  -webkit-mask-composite: source-in; mask-composite: intersect;
-}
-.header-glass > span:nth-child(1) {
-  -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 16%, transparent 58%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 16%, transparent 58%);
-}
-.header-glass > span:nth-child(2) {
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 6%, transparent 76%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 6%, transparent 76%);
-}
-.header-glass > span:nth-child(3) {
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 92%);
-  mask-image: linear-gradient(to bottom, #000 0%, transparent 92%);
-}
-.header-glass > span:nth-child(4) {
-  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
 }
 body[data-page="home"].view-list .header-glass {
   opacity: 1; visibility: visible;
@@ -831,6 +856,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   position: absolute; top: 8px; right: 8px; z-index: 3;
   width: 22px; height: 22px; display: grid; place-items: center;
   border: 1px solid var(--line-soft); border-radius: 7px;
+  -webkit-appearance: none; appearance: none; line-height: 0;
   background: var(--glass-bg);
   backdrop-filter: blur(6px) saturate(140%); -webkit-backdrop-filter: blur(6px) saturate(140%);
   color: var(--text-mute); cursor: pointer;
@@ -838,6 +864,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 }
 .code-block:hover .code-copy, .code-copy:focus-visible { opacity: 1; }
 .code-copy svg {
+  position: absolute; inset: 0; margin: auto; display: block;
   width: 12px; height: 12px; fill: none; stroke: currentColor;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
@@ -864,18 +891,20 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 }
 .share-btn:hover { color: var(--text); }
 .share-btn.copied { color: var(--accent); }
-.share-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+.share-btn svg { width: 15px; height: 15px; display: block; flex: none; stroke: currentColor; fill: none; stroke-width: 1.9; }
 /* 下载按钮：分享胶囊左边的圆形钮，同款磨砂玻璃 */
 .dl-btn {
+  position: relative;
   display: inline-flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; padding: 0; flex: none;
+  -webkit-appearance: none; appearance: none; line-height: 0;
   border-radius: 50%;
   color: var(--text-soft);
   cursor: pointer; transition: .18s;
 }
 .dl-btn:hover { color: var(--accent); transform: translateY(-2px); }
 .dl-btn:active { transform: translateY(0); }
-.dl-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.dl-btn svg { position: absolute; inset: 0; margin: auto; display: block; width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 /* 底距 = 左右缩进（--gutter）：滚到文章末尾时，上下篇四边留白等距 */
 .pager { margin: 34px 0 var(--gutter); display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
 @media (max-width: 560px) { .pager { grid-template-columns: 1fr; } }
@@ -925,7 +954,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   transition: .18s; white-space: nowrap;
 }
 .link-btn:hover { color: var(--text); background: rgba(127,127,127,.07); }
-.link-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+.link-btn svg { width: 15px; height: 15px; display: block; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; }
 
 /* ============ 集合页（左侧抽屉） ============ */
 .drawer-bd {
@@ -1054,11 +1083,13 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
 }
 .sheet-bar h3 { font-family: var(--serif); font-size: 18px; font-weight: 600; margin: 0; }
 .sheet-close {
+  position: relative;
   width: 30px; height: 30px; border-radius: 50%; margin-top: -10px;  /* × 上移 */
   display: grid; place-items: center; cursor: pointer;
+  -webkit-appearance: none; appearance: none; line-height: 0;
 }
 .sheet-close:hover svg { stroke: var(--text); }
-.sheet-close svg { width: 15px; height: 15px; stroke: var(--text-soft); fill: none; stroke-width: 2; stroke-linecap: round; }
+.sheet-close svg { position: absolute; inset: 0; margin: auto; display: block; width: 15px; height: 15px; stroke: var(--text-soft); fill: none; stroke-width: 2; stroke-linecap: round; }
 .sheet-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* 只有长卡片（展开态）可滚动；短卡片隐藏溢出，不出现滚动条 */
 .sheet-scroll {
@@ -1308,12 +1339,10 @@ body[data-page="post"].warm .article-bar-bg {
   .liquid.liquid-wide { --lg-refract: url(#liquidLensWidePhone); }
   .liquid.liquid-panel { --lg-refract: url(#liquidLensPanelPhone); }
 
-  /* 首页首屏：标题 14vh、列表 8vh、顶栏 22vh 共用同一节奏，第一篇紧接标题出现，
-     不再留 42vh 的空白。渐变顶栏随之上移到内容真正经过的区域。 */
-  .title-x { top: clamp(84px, 14vh, 126px); }
-  body[data-page="home"] main { padding-top: clamp(84px, 14vh, 126px); }
+  /* 首页首屏：标题 14vh、列表 8vh 共用同一节奏，第一篇紧接标题出现，
+     不再留 42vh 的空白。顶部模糊蒙版的核心高度由标题基准线推导（见 .header-glass）。 */
+  :root { --home-title-top: clamp(84px, 14vh, 126px); }
   body[data-page="home"].view-list .posts { padding-top: clamp(56px, 8vh, 76px); }
-  .header-glass { height: clamp(132px, 22vh, 210px); }
 
   /* 设置：手机不再用固定的 40vh 短卡片（会裁掉第三行），改由内容决定高度；
      内容再长则内部滚动。短/长 detent 手势在 JS 里也只保留给桌面。 */
@@ -1412,8 +1441,10 @@ body[data-page="post"].warm .article-bar-bg {
   .liquid, .share-btn, .dl-btn, .links, .article-bar-bg, .code-copy { border-color: var(--text) !important; }
   .liquid::after { display: none; }
   .more-item { background: var(--bg) !important; border-color: var(--text) !important; box-shadow: none !important; }
-  .header-glass > span { display: none; }
-  .header-glass { background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 70%, transparent 100%) !important; }
+  .header-glass {
+    background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 70%, transparent 100%) !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
   .more-bd, .sheet-bd { background: rgba(0,0,0,.40); }
 }
 

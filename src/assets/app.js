@@ -340,7 +340,7 @@ function buildChrome() {
 /* ---------- 更多：右上角的玻璃卡片 ---------- */
 const UPDATE_INFO = [
   { date: '2026-12-26', title: '手机端阅读与触控体验优化', text: '重新排布手机上的首页、设置、更新、关于与文章页：上滑即见文章，设置三项完整可见，链接卡移至文末，复制、下载、分享与抽屉条目都扩大到至少 44px；同时修复回到列表后的残余滚动、点按按钮后的悬停偏移，并补上手机横屏适配。' },
-  { date: '2026-12-25', title: '液态玻璃、更新信息与阅读恢复', text: '全站按钮、菜单、设置和更新卡片改用折射液态玻璃（增强对比度时自动降级为实色），首页列表顶部加入四层渐进模糊；「更新信息」改为独立卡片，更多与设置按钮交换并收紧菜单。支持浏览器后退恢复上一页和阅读位置，返回时以最近一次的主题、字号、宽度与动效设置覆盖旧页，并修复集合抽屉滚动条穿出圆角。' },
+  { date: '2026-12-25', title: '液态玻璃、更新信息与阅读恢复', text: '全站按钮、菜单、设置和更新卡片改用折射液态玻璃（增强对比度时自动降级为实色），首页列表顶部加入滚动模糊蒙版；「更新信息」改为独立卡片，更多与设置按钮交换并收紧菜单。支持浏览器后退恢复上一页和阅读位置，返回时以最近一次的主题、字号、宽度与动效设置覆盖旧页，并修复集合抽屉滚动条穿出圆角。' },
   { date: '2026-12-22', title: '相簿上线公告', text: '置顶相簿入口，发布《「Chimven 的相簿」上线公告》，并将标题改为全称。' },
   { date: '2026-12-21', title: '补齐站点图标与 Web App Manifest', text: '补齐手机端 favicon、apple-touch-icon 与 Web App Manifest。' },
   { date: '2026-12-20', title: '集合页时间目录与排版优化', text: '集合页时间目录改为年 / 月两级展开，修正日期排序；优化标签对齐、月份缩进与竖排诗笺。' },
@@ -369,15 +369,17 @@ function buildMoreMenu(trigger) {
   const card = $('#moreCard', layer), backdrop = $('#moreBd', layer)
   const updatesBtn = $('#moreUpdatesBtn', layer)
 
-  // 窄屏时列表页标题会落在卡片原位置后面；卡片下移让开标题，仍与右上角按钮对齐。
+  // 卡片默认锚定在右上按钮下方 10px。手机竖屏已由 CSS 收窄到标题右侧（390/375
+  // 宽度下都不遮挡标题）；只有极窄屏（标题右侧连 96px 都放不下）才下移到标题下方，
+  // 避免半透明玻璃卡盖住「客」字形成重影。下移量只留 10px，不再留出大段空白。
   const placeCard = () => {
     layer.style.removeProperty('--more-top')
     const heading = document.querySelector('.title-x')
     if (!heading) return
     const hr = heading.getBoundingClientRect()
     if (!hr.width || hr.bottom <= 0 || hr.top >= innerHeight) return
-    if (hr.right > card.offsetLeft && hr.bottom + 14 > card.offsetTop) {
-      const top = Math.min(hr.bottom + 14, innerHeight - 300)
+    if (hr.right + 2 > card.offsetLeft && hr.bottom + 10 > card.offsetTop) {
+      const top = Math.min(hr.bottom + 10, innerHeight - card.offsetHeight - 16)
       if (top > card.offsetTop) layer.style.setProperty('--more-top', Math.round(top) + 'px')
     }
   }

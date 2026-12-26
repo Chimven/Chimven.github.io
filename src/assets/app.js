@@ -1352,10 +1352,89 @@ function warmGlassLayers() {
    加一层只在边缘弯折的透镜。贴图 128×128：中心严格中性灰（零位移），圆角内沿
    R0 外以 smoothstep 升起，法线方向决定弯折方向。圆形按钮用圆、胶囊和大卡片用
    超椭圆。五个滤镜共享两张贴图，scale 按部件大小分别给出，中心采样不动所以清晰。
-   不支持或生成失败时什么都不挂，元素留在基础磨砂，不会出现无背景的透明玻璃。 */
+   不支持或生成失败时什么都不挂，元素留在基础磨砂，不会出现无背景的透明玻璃。
+
+   SVG 背景滤镜只对 Chromium 开启：WebKit（iPhone 上所有浏览器）虽然接受
+   url() 语法，但真机合成时透镜层会与按钮内容脱节，滑动/缩放期间尤其明显。
+   这与相簿项目的取舍一致；Safari / 微信内置浏览器等只保留纯磨砂玻璃。
+   另外玻璃在过渡、按住与拖动期间临时退回纯磨砂（html.liquid-motion），
+   落位静止后再恢复折射，避免逐帧重采样造成图标或零件错位。 */
 function initLiquidGlass() {
   const root = document.documentElement
   if (root.classList.contains('liquid-ok')) return
+
+  /* 运动期间暂停透镜：CSS 规则 html.liquid-ok.liquid-motion .liquid 会切回纯磨砂。
+     过渡事件覆盖抽屉/面板滑入、卡片展开、FAB 按压与首页切换；按住/拖动没有过渡
+     事件，用 pointer 跟踪兜底（按住玻璃控件立即暂停；在面板内拖动 5px 后暂停）。 */
+  let motionHolds = 0
+  const motionTransitions = new Map()
+  const syncLiquidMotion = () => {
+    root.classList.toggle('liquid-motion', motionHolds > 0 || motionTransitions.size > 0)
+  }
+  const holdMotion = () => { motionHolds++; syncLiquidMotion() }
+  const releaseMotion = () => { motionHolds = Math.max(0, motionHolds - 1); syncLiquidMotion() }
+  const movingProps = new Set(['transform', 'opacity', 'height'])
+  const glassOf = (t) => t instanceof Element ? t.closest('.liquid') : null
+  const settleTransition = (e) => {
+    if (!movingProps.has(e.propertyName)) return
+    const counts = motionTransitions.get(e.target)
+    if (!counts) return
+    const n = (counts.get(e.propertyName) || 0) - 1
+    if (n > 0) counts.set(e.propertyName, n)
+    else {
+      counts.delete(e.propertyName)
+      if (!counts.size) motionTransitions.delete(e.target)
+    }
+    syncLiquidMotion()
+  }
+  document.addEventListener('transitionrun', (e) => {
+    if (!movingProps.has(e.propertyName)) return
+    const t = e.target
+    if (!(t instanceof Element) || !t.classList.contains('liquid')) return
+    let counts = motionTransitions.get(t)
+    if (!counts) motionTransitions.set(t, counts = new Map())
+    counts.set(e.propertyName, (counts.get(e.propertyName) || 0) + 1)
+    syncLiquidMotion()
+  }, true)
+  document.addEventListener('transitionend', settleTransition, true)
+  document.addEventListener('transitioncancel', settleTransition, true)
+
+  const drags = new Map()
+  document.addEventListener('pointerdown', (e) => {
+    const glass = glassOf(e.target)
+    if (!glass) return
+    // 直接按住玻璃控件时立刻切回磨砂；按在面板内容上则等真正拖动/滚动时再切
+    const held = e.target === glass || (glass.matches('button, a') && glass.contains(e.target))
+    drags.set(e.pointerId, { glass, x: e.clientX, y: e.clientY, held })
+    if (held) holdMotion()
+  }, true)
+  document.addEventListener('pointermove', (e) => {
+    const d = drags.get(e.pointerId)
+    if (!d || d.held) return
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return
+    d.held = true
+    holdMotion()
+  }, { capture: true, passive: true })
+  const endPointer = (e) => {
+    const d = drags.get(e.pointerId)
+    if (!d) return
+    drags.delete(e.pointerId)
+    // 留一点缓冲，让松手后触发的滑入/回弹过渡先接管，避免折射闪回一帧
+    if (d.held) setTimeout(releaseMotion, 90)
+  }
+  document.addEventListener('pointerup', endPointer, true)
+  document.addEventListener('pointercancel', endPointer, true)
+
+  // 仅 Chromium 开启 SVG 背景滤镜：iPhone / iPad 上所有浏览器都跑 WebKit
+  // （接受 url() 但真机合成不稳定），必须排除；macOS Safari / Firefox 没有
+  // Chromium 品牌或 Chrome UA，自然落在磨砂兜底里。
+  const ua = navigator.userAgent || ''
+  const brands = navigator.userAgentData && navigator.userAgentData.brands
+  const appleTouch = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1)
+  const chromium = !appleTouch && (Array.isArray(brands)
+    ? brands.some((b) => /Chromium/i.test(b.brand || ''))
+    : /(?:Chrome|Chromium|Edg|OPR)\//.test(ua) && !/(?:Firefox|FxiOS|CriOS|EdgiOS)\//.test(ua))
+  if (!chromium) return
   if (!(CSS.supports('backdrop-filter', 'url(#liquidLensCard)') || CSS.supports('-webkit-backdrop-filter', 'url(#liquidLensCard)'))) return
   const NS = 'http://www.w3.org/2000/svg'
   const XLINK = 'http://www.w3.org/1999/xlink'

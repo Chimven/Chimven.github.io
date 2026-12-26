@@ -340,6 +340,15 @@ html.liquid-ok .liquid {
   -webkit-backdrop-filter: var(--lg-refract) var(--lg-blur);
   backdrop-filter: var(--lg-refract) var(--lg-blur);
 }
+/* 玻璃在移动/缩放/展开时（滑入滑出、按钮按压、首页切换）先退回纯磨砂。
+   SVG 位移滤镜只在静止后恢复：合成器逐帧重采样透镜层时，边缘折射会与
+   图标/文字不同步，实机上看起来就是「按钮零件错位」。类由 app.js 按
+   过渡事件与按住/拖动状态实时添加，静止后移除；不支持透镜的浏览器
+   本来就没有 url()，不受影响。 */
+html.liquid-ok.liquid-motion .liquid {
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+}
 /* 沿左上/右下两个对角亮的镜面高光描边，环形由 content-box 遮罩挖空中心 */
 .liquid::after {
   content: "";
@@ -1070,7 +1079,7 @@ a.title-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 8
   transition: transform .44s cubic-bezier(.32,.72,0,1),
               height .42s cubic-bezier(.32,.72,0,1);
 }
-.sheet.show .sheet-panel { transform: translateY(0); }   /* 从底部滑入 */
+.sheet.show .sheet-panel { transform: none; }   /* 从底部滑入，落位后不留合成层 */
 .sheet.expanded .sheet-panel { height: 80vh; }   /* 长卡片：视口高度 4/5 */
 .sheet-bar {
   flex: none; height: 78px; padding: 0 20px;

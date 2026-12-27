@@ -2691,6 +2691,58 @@ v0.3.0 Release 已由用户在网页发布（published_at 2026-12-04T18:34:35Z�
 
 ---
 
+## 2026-12-27
+
+### 00:11　加强标题模糊、图标居中与更多卡片定位
+
+#### 需求
+
+用户指出手机首页博客名附近的模糊太轻，首篇文章文字会穿过标题；部分按钮图标出现偏移；点击「更多」后卡片离右上按钮太远。
+
+#### 实现
+
+- `src/assets/style.css`：首页列表顶部蒙版由四层递进模糊合并为单层 26px 高斯模糊 + 56–70% 底色，核心区由 `--home-title-top` 与标题字号推导，渐隐带缩到 24–36px；标题、列表首屏留白与蒙版核心共用 `--home-title-top`。`.fab`、`.code-copy`、`.dl-btn`、`.sheet-close` 的图标改为绝对定位居中，`.more-icon` 改为 inline-flex 居中，并给纯图标按钮补 `-webkit-appearance:none; appearance:none; line-height:0`，不再依赖 `<button>` 匿名内容盒的 grid 垂直居中。
+- `src/assets/app.js`：`.more-card` 默认锚定在右上按钮下缘约 10px；手机竖屏把卡片收窄到标题右侧的列内（386–459px 为 108px，≤385px 为 96px），标题右侧放不下时才下移，不再整块推到标题下方。`UPDATE_INFO` 的 12-25 条目把「四层渐进模糊」改为「滚动模糊蒙版」。
+- `src/index.html`：与根目录构建产物同步去掉顶栏蒙版的四个空 span，`.header-glass` 直接作为单层模糊容器。
+
+#### 验证
+
+- `node tools/build.mjs` 通过；手机 390×844 等宽度截图确认首篇文字被标题蒙版压住、按钮图标与圆心同心、更多卡片紧贴右上按钮下方。
+
+### 01:05　修复玻璃折射在动态交互中的错位
+
+#### 需求
+
+用户反馈：呼出左侧栏、设置页、更新信息页，点按按钮，以及首页欢迎语与文章列表切换时，仍会出现组成按钮图标的元素偏移错位。
+
+#### 实现
+
+- 根因：SVG 位移透镜在 transform / opacity 过渡、按住与拖动、首页视图切换时逐帧重采样，透镜合成层与图标不同步；WebKit 真机还会因透镜合成不稳定放大错位。
+- `src/assets/app.js`：`initLiquidGlass()` 只在 Chromium 上启用 SVG 折射透镜，iPhone / iPad 上所有浏览器（WebKit）统一退回纯磨砂；新增运动状态跟踪，监听 `.liquid` 元素的 `transitionrun` / `transitionend` / `transitioncancel` 与 pointer 按住 / 拖动（5px 阈值），在过渡、按住、拖动期间给根元素加 `liquid-motion`，静止后移除。
+- `src/assets/style.css`：新增 `html.liquid-ok.liquid-motion .liquid { backdrop-filter: var(--lg-blur); }`，运动期间退回磨砂；`.sheet.show .sheet-panel` 落位改为 `transform: none`，不保留多余合成层。
+
+#### 验证
+
+- `node tools/build.mjs`：build ok 890.6 KB / 16 files；产物 `assets/style.0dcfd5c98a5b4db3.css`、`assets/app.d48da3ac4e8cf695.js`、`assets/fonts/NotoSerifSC.802c9fda53f940db.woff2`。
+- Playwright 跨浏览器验证（Chromium 390×844 安卓、WebKit iPhone 390×844、Chromium 桌面 1280×900）全部通过：Chromium 运动期间 `liquid-motion` 生效且 backdrop-filter 不含 `url()`，静止后恢复；WebKit 无 `liquid-ok`、全程无 `url()`；设置 / 更新 / 抽屉 / 更多开关、FAB 长按、首页封面↔列表切换中，图标与关闭按钮中心偏移全为 0，0 console error。当前 Windows 环境无法直接做 iPhone 真机测试。
+- 通过 GitHub Git Data API 发布提交 `04a03f9`；GitHub Pages 构建完成，三页均引用新资源，旧资源返回 404。
+
+### 21:25　把 12-27 修复补入站内「更新信息」
+
+#### 需求
+
+用户询问「更新信息里面有没有更新」。此前两次修复只改了代码，没有写入站内更新卡片。
+
+#### 实现
+
+- `src/assets/app.js` 的 `UPDATE_INFO` 新增首条 2026-12-27「修复玻璃按钮动态错位与首页细节」，概括玻璃折射在动态交互中暂停并退回纯磨砂、WebKit 统一纯磨砂、标题滚动模糊与更多卡片定位；站内更新条目由 6 条增至 7 条。
+
+#### 验证
+
+- `node --check src/assets/app.js` 与 `node tools/build.mjs` 通过；站内「更新信息」首条显示 2026-12-27 及「最新」标记，旧条目保持原有顺序。
+
+---
+
 ## 附：项目快照（早期记录）
 
 以下为早期项目概览，仅作历史留档，已不代表当前站点状态。
